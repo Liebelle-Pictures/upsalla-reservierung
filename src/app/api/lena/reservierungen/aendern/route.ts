@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { pruefeLenaAuth } from '@/lib/lena/auth'
-import { istExklusiveBelegung } from '@/lib/utils/belegung'
+import { istExklusiveBelegung, flexibleLogeHatPlatz, maxGruppenDerLoge } from '@/lib/utils/belegung'
+import { LENA_GRUPPEN_MAX_KINDER_PRO_TAG, gruppenKinderAmTag, gruppenTageslimitUeberschritten, hinweisTageslimit } from '@/lib/lena/gruppen'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { berechneGeburtstagsBetrag, berechneAnzahlung } from '@/lib/utils/preise'
 import { istPreisteuerterTag } from '@/lib/utils/feiertage'
@@ -63,13 +64,22 @@ export async function POST(request: NextRequest) {
     neueLogeId = loge.id
   }
 
+  // Tageslimit für Gruppen, die Lena selbst bestätigt — nur wenn sich Datum oder Kinderzahl ändern
+  if (reservierung.typ === 'GRUPPE' && LENA_GRUPPEN_MAX_KINDER_PRO_TAG !== null
+      && (neuesDatum !== reservierung.datum || kinderAnzahl !== reservierung.kinder_anzahl)) {
+    const bereits = await gruppenKinderAmTag(WUPPERTAL_STANDORT_ID, neuesDatum, body.id)
+    if (gruppenTageslimitUeberschritten(bereits, kinderAnzahl)) {
+      return NextResponse.json({ hinweis: hinweisTageslimit(bereits, kinderAnzahl, LENA_GRUPPEN_MAX_KINDER_PRO_TAG) })
+    }
+  }
+
   // Verfügbarkeit/Kapazität nur neu prüfen, wenn sich Loge, Datum oder Zeitslot tatsächlich ändern
   const relevanteAenderung = neueLogeId !== reservierung.loge_id || neuesDatum !== reservierung.datum || neuerZeitslot !== reservierung.zeitslot
 
   if (relevanteAenderung) {
     const { data: logeInfo } = await supabaseAdmin
       .from('logen')
-      .select('verfuegbarkeit_regel, max_kinder, kapazitaet_flexibel')
+      .select('verfuegbarkeit_regel, max_kinder, kapazitaet_flexibel, max_gruppen')
       .eq('id', neueLogeId)
       .single()
 
@@ -77,12 +87,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ hinweis: 'Diese Loge ist an diesem Tag/Zeitslot nicht verfügbar. Bitte einen anderen Termin oder eine andere Loge wählen.' })
     }
 
-    const logeKapazitaetRelevant = reservierung.typ !== 'GRUPPE' && reservierung.typ !== 'INTERN'
+    // Gruppen (Kita/Schule) nur in flexiblen Logen prüfen (max_gruppen), interne Sperrungen nie
+    const logeKapazitaetRelevant = reservierung.typ !== 'INTERN' && (reservierung.typ !== 'GRUPPE' || logeInfo?.kapazitaet_flexibel === true)
 
     if (logeKapazitaetRelevant) {
       const { data: aktiveBelegungen } = await supabaseAdmin
         .from('reservierungen')
-        .select('kinder_anzahl, ganze_loge')
+        .select('kinder_anzahl, ganze_loge, status')
         .eq('loge_id', neueLogeId)
         .eq('datum', neuesDatum)
         .eq('zeitslot', neuerZeitslot)
@@ -93,7 +104,7 @@ export async function POST(request: NextRequest) {
       const bereitsKinder = belegungen.reduce((s, r) => s + r.kinder_anzahl, 0)
 
       if (logeInfo?.kapazitaet_flexibel) {
-        if (belegungen.length >= 1) {
+        if (!flexibleLogeHatPlatz(belegungen, maxGruppenDerLoge(logeInfo))) {
           return NextResponse.json({ hinweis: 'Dieser Slot ist bereits belegt. Bitte einen anderen Termin oder eine andere Loge wählen.' })
         }
       } else {

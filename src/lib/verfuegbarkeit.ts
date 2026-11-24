@@ -18,7 +18,7 @@
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { getVerfuegbareSlots, logeIstVerfuegbarFuerSlot, istGeschlossen, type ZeitslotInfo } from '@/lib/utils/zeitslots'
 import { istPreisteuerterTag, getPreisTypLabel, ladePreisteuerteTage } from '@/lib/utils/feiertage'
-import { EXKLUSIV_AB_KINDER } from '@/lib/utils/belegung'
+import { EXKLUSIV_AB_KINDER, maxGruppenDerLoge } from '@/lib/utils/belegung'
 
 export type VerfuegbarkeitsModus = 'LENA' | 'ONLINE'
 
@@ -33,6 +33,8 @@ export interface LogeZeile {
   // Hinweis der Loge (Migration 015), z.B. BBQ Zelt draußen; kurz = Etikett im Widget
   hinweis: string | null
   hinweis_kurz: string | null
+  // Nur flexible Logen (Migration 016): 1 = eine Gruppe pro Slot, null = beliebig viele
+  max_gruppen?: number | null
 }
 
 export interface BelegungZeile {
@@ -69,7 +71,7 @@ const MINDEST_REST_KINDER = 6
 // Gleicher Fallback wie bisher in der Lena-Route
 const STANDARD_KAPAZITAET = 16
 
-const LOGEN_SPALTEN = 'id, name, ist_babywelt, kapazitaet_flexibel, verfuegbarkeit_regel, max_kinder, online_buchbar, hinweis, hinweis_kurz'
+const LOGEN_SPALTEN = 'id, name, ist_babywelt, kapazitaet_flexibel, verfuegbarkeit_regel, max_kinder, online_buchbar, hinweis, hinweis_kurz, max_gruppen'
 const BELEGUNG_SPALTEN = 'loge_id, zeitslot, kinder_anzahl, status, angenommen_von, online_hold_bis, ganze_loge'
 
 // Wie in reserviere_online: unbezahlter Online-Hold, dessen Frist abgelaufen ist
@@ -126,9 +128,12 @@ export function berechneFreieSlots(
     // Online: interne Sperrung blockiert die Loge komplett
     if (online && b?.intern) return []
 
-    // Flexible Kapazität (z.B. BBQ Zelt): nur eine Gruppe; Lena ohne festen Deckel, online max_kinder
+    // Flexible Kapazität (BBQ Zelt, Gruppen): Lena ohne festen Kinder-Deckel, online max_kinder.
+    // Gruppen pro Slot: Lena nach logen.max_gruppen (Gruppen: beliebig viele), online immer nur
+    // eine Gruppe (wie reserviere_online). Interne Sperrung blockiert die Loge.
     if (loge.kapazitaet_flexibel) {
-      if (b && b.anzahl >= 1) return []
+      const maxGruppen = online ? 1 : maxGruppenDerLoge(loge)
+      if (b && (b.intern || (maxGruppen !== null && b.anzahl >= maxGruppen))) return []
       return [{ ...basis, teil_belegt: false, max_kinder: online ? kapazitaet : null }]
     }
 

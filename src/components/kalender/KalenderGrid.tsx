@@ -6,7 +6,8 @@ import type { Loge } from '@/types/loge'
 import type { ZeitslotInfo } from '@/lib/utils/zeitslots'
 import type { Reservierung } from '@/types/reservierung'
 import { logeIstVerfuegbarFuerSlot } from '@/lib/utils/zeitslots'
-import { istExklusiveBelegung } from '@/lib/utils/belegung'
+import { istExklusiveBelegung, maxGruppenDerLoge } from '@/lib/utils/belegung'
+import { GruppenListe } from './GruppenListe'
 import { ReservierungKarte } from './ReservierungKarte'
 import { FreierSlot } from './FreierSlot'
 
@@ -173,11 +174,27 @@ function LogenReihe({ datum, logen, reservierungen, zeitslots }: ReiheProps) {
                       Nicht verfügbar
                     </div>
                   )}
-                  {/* Exklusiv (10+ Kinder oder ganze Loge): ganze Karte, keine zweite Gruppe anbieten */}
-                  {res.length === 1 && istExklusiveBelegung(res[0]) && (
+                  {/* Flexible Loge mit mehreren Gruppen (z.B. Loge „Gruppen“): Liste aller Gruppen */}
+                  {res.length >= 1 && loge.kapazitaet_flexibel && maxGruppenDerLoge(loge) !== 1 && (
+                    <GruppenListe
+                      reservierungen={res}
+                      farbe={cfg.farbe}
+                      onNeu={(() => {
+                        const max = maxGruppenDerLoge(loge)
+                        if (!verfuegbarRegel || res.some(r => r.status === 'INTERN_GESPERRT') || (max !== null && res.length >= max)) return null
+                        return () => router.push(`/reservierungen/neu?${new URLSearchParams({ datum, loge_id: loge.id, zeitslot: String(slot.nummer) })}`)
+                      })()}
+                    />
+                  )}
+                  {/* Flexible Loge mit einer Gruppe (BBQ Zelt): ganze Karte, keine zweite Gruppe */}
+                  {res.length === 1 && loge.kapazitaet_flexibel && maxGruppenDerLoge(loge) === 1 && (
                     <ReservierungKarte reservierung={res[0]} />
                   )}
-                  {res.length === 1 && !istExklusiveBelegung(res[0]) && (
+                  {/* Exklusiv (10+ Kinder oder ganze Loge): ganze Karte, keine zweite Gruppe anbieten */}
+                  {res.length === 1 && !loge.kapazitaet_flexibel && istExklusiveBelegung(res[0]) && (
+                    <ReservierungKarte reservierung={res[0]} />
+                  )}
+                  {res.length === 1 && !loge.kapazitaet_flexibel && !istExklusiveBelegung(res[0]) && (
                     <div className="flex flex-col h-full" style={{ gap: '6px', padding: '6px' }}>
                       <div style={{ flex: '1 1 0', minHeight: 0 }}>
                         <ReservierungKarte reservierung={res[0]} kompakt />
@@ -204,7 +221,7 @@ function LogenReihe({ datum, logen, reservierungen, zeitslots }: ReiheProps) {
                       </button>
                     </div>
                   )}
-                  {res.length >= 2 && (
+                  {res.length >= 2 && !(loge.kapazitaet_flexibel && maxGruppenDerLoge(loge) !== 1) && (
                     <div className="flex flex-col h-full gap-1 p-1">
                       <div className="flex-1 min-h-0">
                         <ReservierungKarte reservierung={res[0]} kompakt />

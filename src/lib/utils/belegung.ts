@@ -15,13 +15,14 @@ export function istExklusiveBelegung(r: { kinder_anzahl: number; ganze_loge?: bo
 // (scripts/test-ganze-loge.ts). belegungen = aktive Reservierungen im Slot (ohne STORNIERT).
 // Gibt den Fehlertext zurück oder null, wenn die neue Gruppe passt.
 export function pruefePersonalBelegung(
-  belegungen: Array<{ kinder_anzahl: number; ganze_loge?: boolean | null }>,
-  neu: { kinderAnzahl: number; ganzeLoge: boolean; flexibel: boolean; maxKinder: number },
+  belegungen: Array<{ kinder_anzahl: number; ganze_loge?: boolean | null; status?: string | null }>,
+  // maxGruppen nur für flexible Logen (logen.max_gruppen; fehlt → 1 wie bisher)
+  neu: { kinderAnzahl: number; ganzeLoge: boolean; flexibel: boolean; maxKinder: number; maxGruppen?: number | null },
 ): string | null {
   const bereitsKinder = belegungen.reduce((s, r) => s + r.kinder_anzahl, 0)
   if (neu.flexibel) {
-    // z.B. BBQ Zelt: keine feste Obergrenze, aber nur eine Gruppe gleichzeitig
-    return belegungen.length >= 1 ? 'Dieser Slot ist bereits belegt.' : null
+    // BBQ Zelt: eine Gruppe pro Slot; Loge Gruppen: beliebig viele (max_gruppen null)
+    return flexibleLogeHatPlatz(belegungen, neu.maxGruppen === undefined ? 1 : neu.maxGruppen) ? null : 'Dieser Slot ist bereits belegt.'
   }
   if (belegungen.length >= 2) return 'Dieser Slot ist bereits mit zwei Gruppen belegt.'
   if (neu.ganzeLoge && belegungen.length >= 1) return 'Ganze Loge nicht möglich: In diesem Slot feiert schon eine andere Gruppe.'
@@ -40,4 +41,20 @@ export function pruefePersonalBelegung(
   }
   if (belegungen.length === 0 && neu.kinderAnzahl > neu.maxKinder) return `Diese Loge fasst maximal ${neu.maxKinder} Kinder.`
   return null
+}
+
+// ─── Flexible Logen (BBQ Zelt, Gruppen) — Migration 016 ───────────────────────────
+// logen.max_gruppen: 1 = eine Gruppe pro Slot (wie bisher), n = höchstens n, null = beliebig viele.
+// Nicht geladen (undefined) → 1, also wie vor Migration 016.
+export function maxGruppenDerLoge(loge: { max_gruppen?: number | null }): number | null {
+  return loge.max_gruppen === undefined ? 1 : loge.max_gruppen
+}
+
+// Passt eine weitere Gruppe in die flexible Loge? Eine interne Sperrung im Slot blockiert immer.
+export function flexibleLogeHatPlatz(
+  belegungen: Array<{ status?: string | null }>,
+  maxGruppen: number | null,
+): boolean {
+  if (belegungen.some(r => r.status === 'INTERN_GESPERRT')) return false
+  return maxGruppen === null || belegungen.length < maxGruppen
 }

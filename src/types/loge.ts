@@ -8,6 +8,11 @@ export interface Loge {
   aktiv: boolean
   kapazitaet_flexibel: boolean
   verfuegbarkeit_regel: string | null   // z.B. 'KEIN_WE_NACHMITTAG' — null = normale Verfügbarkeit
+  // Nur flexible Logen (Migration 016): 1 = eine Gruppe pro Slot, null = beliebig viele
+  max_gruppen?: number | null
+  // Hinweis der Loge (Migration 015), z.B. BBQ Zelt draußen
+  hinweis?: string | null
+  hinweis_kurz?: string | null
 }
 
 export interface Zeitslot {
