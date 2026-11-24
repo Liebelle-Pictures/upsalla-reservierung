@@ -108,7 +108,7 @@ export async function bestaetigeOnlineBuchung(reservierungId: string, emailAusSt
     .eq('angenommen_von', 'ONLINE')
     .eq('status', 'BESTAETIGT_BEZAHLT')
     .is('bestaetigung_gesendet_am', null)
-    .select('id, datum, zeitslot, kinder_anzahl, erwachsene_anzahl, gesamtbetrag, anzahlung_betrag, notizen, ganze_loge, kunden(vorname, nachname, telefon, email), logen(name)')
+    .select('id, datum, zeitslot, kinder_anzahl, erwachsene_anzahl, gesamtbetrag, anzahlung_betrag, notizen, ganze_loge, kunden(vorname, nachname, telefon, email), logen(name, hinweis)')
   if (error) {
     console.error('[Online-Buchung] Bestätigung beanspruchen fehlgeschlagen:', error.message)
     return false
@@ -117,7 +117,7 @@ export async function bestaetigeOnlineBuchung(reservierungId: string, emailAusSt
   if (!res) return false
 
   const kunde = (Array.isArray(res.kunden) ? res.kunden[0] : res.kunden) as { vorname: string; nachname: string; telefon: string | null; email: string | null } | null
-  const loge = (Array.isArray(res.logen) ? res.logen[0] : res.logen) as { name: string } | null
+  const loge = (Array.isArray(res.logen) ? res.logen[0] : res.logen) as { name: string; hinweis: string | null } | null
   const ganzeLoge = res.ganze_loge === true
   const logeName = logeAnzeige(loge?.name ?? 'Loge', ganzeLoge)
   const datumAnzeige = new Date(res.datum + 'T00:00:00').toLocaleDateString('de-DE', {
@@ -156,6 +156,7 @@ export async function bestaetigeOnlineBuchung(reservierungId: string, emailAusSt
           gesamtbetrag: Number(res.gesamtbetrag),
           anzahlungBetrag: Number(res.anzahlung_betrag),
           stripePaymentLink: null, // bezahlt → grüne "bestätigt"-Box
+          logeHinweis: loge?.hinweis ?? null,
         }),
         kalenderAnhang: {
           dateiname: 'termin.ics',

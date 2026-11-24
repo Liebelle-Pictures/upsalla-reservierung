@@ -79,6 +79,13 @@ export function TagesuebersichtTabelle({ reservierungen, istTeuerterTag }: Props
     // Babywelt-Reservierungen immer zuletzt auflisten
     const sortiert = [...slot].sort((a, b) => Number(!!a.logen?.ist_babywelt) - Number(!!b.logen?.ist_babywelt))
     const { start: slotStart, ende: slotEnde } = zeitslotZeitraum(nummer, istTeuerterTag)
+    // Mehrere Gruppen in derselben Loge (z.B. Loge „Gruppen“, Migration 016): Nummer + Summe anzeigen
+    const proLoge = new Map<string, { ids: string[]; kinder: number }>()
+    for (const r of sortiert) {
+      const key = r.logen?.name ?? '—'
+      const e = proLoge.get(key) ?? { ids: [], kinder: 0 }
+      proLoge.set(key, { ids: [...e.ids, r.id], kinder: e.kinder + r.kinder_anzahl })
+    }
     return (
       <div className="mb-8 print-slot">
         {/* Slot-Überschrift */}
@@ -135,6 +142,15 @@ export function TagesuebersichtTabelle({ reservierungen, istTeuerterTag }: Props
                   >
                     <td className="px-3 py-3 font-bold break-words" style={{ color: istBabywelt ? babyweltFarbe : 'var(--color-text)' }}>
                       {r.logen?.name ?? '—'}
+                      {(() => {
+                        const g = proLoge.get(r.logen?.name ?? '—')
+                        if (!g || g.ids.length < 2) return null
+                        return (
+                          <span className="mt-1 block text-[11px] font-semibold" style={{ color: 'var(--color-text-muted)' }}>
+                            Gruppe {g.ids.indexOf(r.id) + 1}/{g.ids.length} · zus. {g.kinder} Kinder
+                          </span>
+                        )
+                      })()}
                       {r.ganze_loge && (
                         <span className="mt-1 block w-fit rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ color: '#1E3A8A', background: '#DBEAFE', border: '1px solid #93C5FD' }}>
                           Ganze Loge

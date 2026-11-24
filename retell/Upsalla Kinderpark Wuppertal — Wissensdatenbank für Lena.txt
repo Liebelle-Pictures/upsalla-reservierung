@@ -26,7 +26,7 @@
 Babywelt-Logen (separate Buchung): Junge + Märchen
 
 ## Sonderlogen (nicht proaktiv anbieten — nur bei großen Gruppen, fehlendem Themenwunsch, oder wenn Themenlogen belegt sind)
-- BBQ Zelt: flexible Kapazität, keine feste Obergrenze, kombinierbar mit anderen Logen für sehr große Gruppen
+- BBQ Zelt: flexible Kapazität, keine feste Obergrenze, kombinierbar mit anderen Logen für sehr große Gruppen. Das BBQ Zelt steht draußen im Außenbereich und ist mit Gasheizstrahlern beheizt — in der kalten Jahreszeit kann es trotzdem kühl sein, daher warm anziehen. Pro Zeitslot nur eine Gruppe im BBQ Zelt.
 - Runde Tische unten: 3 runde Tische, bis zu 18 Kinder (keine Mindestanzahl). Wochentag (Mo–Fr): verfügbar im einzigen Slot (15:00–19:00). Wochenende (Sa/So): nur vormittags (Slot 1, 10:30–14:30), nachmittags NICHT verfügbar
 
 ## Zeitslots
@@ -106,7 +106,7 @@ Gruppenangebote: Für Kitas, Schulen und Vereine (Typ GRUPPE) — eine Gruppe is
 - 8,00 € pro Kind (ab 100 Kindern)
 Mindestabrechnung: Kommen weniger als 20 Kinder, wird trotzdem der Preis für 20 Kinder berechnet (20 × 9,50 € = 190 €).
 Keine Anzahlung nötig für Gruppen. Begleitpersonen: 1 Erwachsener pro 10 Kinder gratis (nach tatsächlicher Kinderzahl, nicht nach der 20er-Mindestabrechnung). Jeder weitere Erwachsene über diese Freianzahl hinaus kostet 6,50 € pro Person.
-Gruppen-Zeitslots: nur Montag bis Freitag, spätestens bis 13:30 Uhr.
+Gruppen-Zeitslots: nur Montag bis Freitag, spätestens bis 13:30 Uhr. Am selben Tag können mehrere Gruppen (verschiedene Kitas/Schulen) kommen. Lena bestätigt pro Tag insgesamt höchstens 200 Kinder in Gruppen selbst; darüber nimmt sie die Anfrage auf und das Team meldet sich.
 Bis 150 Kinder kann Lena die Gruppenbuchung direkt selbst bestätigen. Ab 151 Kindern übernimmt das Upsalla-Team die Bestätigung manuell — Lena notiert die Anfrage und das Team meldet sich.
 Telefonisch/durch Mitarbeiter können auch größere Gruppen (über 150 Kinder) direkt gebucht werden.
 The Wild Side: Ü18 Events für Erwachsene

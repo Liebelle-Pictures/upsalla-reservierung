@@ -9,7 +9,7 @@ import {
 import { GANZE_LOGE_MIN_KINDER } from '@/lib/utils/preise'
 import { TELEFON_ANZEIGE, TELEFON_LINK } from '@/lib/online-buchung/konfiguration'
 import { Haekchen } from './StatusSymbol'
-import { GeteiltSymbol, LogenBild } from './LogenSymbol'
+import { GeteiltSymbol, HinweisSymbol, LogenBild } from './LogenSymbol'
 import { Hinweis, Karte, Knopf, Lader, SchrittTitel } from './ui'
 
 function Etikett({ art }: { art: LogenEtikett }) {
@@ -20,6 +20,23 @@ function Etikett({ art }: { art: LogenEtikett }) {
     <span className="inline-flex items-center gap-1 rounded-full bg-ups-creme px-2 py-0.5 text-xs font-bold text-[#6b4a00] ring-1 ring-ups-gelb/60">
       <GeteiltSymbol className="h-3.5 w-3.5 shrink-0" />{etikettText(art)}
     </span>
+  )
+}
+
+function HinweisEtikett({ text }: { text: string }) {
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-orange-50 px-2 py-0.5 text-xs font-bold text-[#9a3f00] ring-1 ring-orange-200">
+      <HinweisSymbol className="h-3.5 w-3.5 shrink-0" />{text}
+    </span>
+  )
+}
+
+// Ganzer Hinweis der Loge (logen.hinweis) als Achtung-Kasten — auch in der Übersicht
+export function HinweisKasten({ text, className = '' }: { text: string; className?: string }) {
+  return (
+    <p role="note" className={`flex gap-2 rounded-xl bg-orange-50 px-3 py-2.5 text-left text-[14px] font-semibold leading-snug text-[#7a3a00] ring-1 ring-orange-200 ${className}`}>
+      <HinweisSymbol className="mt-0.5 h-4 w-4 shrink-0 text-ups-orange" />{text}
+    </p>
   )
 }
 
@@ -153,15 +170,18 @@ export function SchrittLoge({
                           {l.ist_babywelt && (
                             <span className="mt-1 inline-flex rounded-full bg-pink-100 px-2 py-0.5 text-xs font-bold text-pink-700">Babywelt</span>
                           )}
-                          {/* Belegungs-Etikett immer in eigener Zeile → alle Karten gleich aufgebaut */}
-                          <span className="mt-1.5 block">
+                          {/* Belegungs-Etikett immer in eigener Zeile → alle Karten gleich aufgebaut;
+                              Hinweis-Etikett der Loge (z.B. „Draußen · beheiztes Zelt“) daneben */}
+                          <span className="mt-1.5 flex flex-wrap gap-1.5">
                             <Etikett art={logenEtikett(l, kinder, aktiv && ganzeLoge && angeboten)} />
+                            {l.hinweis_kurz && <HinweisEtikett text={l.hinweis_kurz} />}
                           </span>
                         </span>
                         <span aria-hidden className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${aktiv ? 'bg-ups-blau text-white' : 'ring-2 ring-ups-hell'}`}>
                           {aktiv && <Haekchen className="h-4 w-4" />}
                         </span>
                       </button>
+                      {aktiv && l.hinweis && <HinweisKasten text={l.hinweis} className="mx-3 mb-3" />}
                       {angeboten && (
                         <label className="mx-3 mb-3 flex min-h-12 cursor-pointer items-start gap-3 rounded-xl bg-white px-3 py-2.5 ring-1 ring-ups-hell">
                           <input

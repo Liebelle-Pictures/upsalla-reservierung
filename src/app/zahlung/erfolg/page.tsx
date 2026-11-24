@@ -31,7 +31,7 @@ export default async function ZahlungErfolgPage({ searchParams }: Props) {
     if (session.payment_status === 'paid' && reservierungId) {
       const { data: res } = await supabaseAdmin
         .from('reservierungen')
-        .select('datum, zeitslot, status, anzahlung_betrag, gesamtbetrag, kinder_anzahl, erwachsene_anzahl, notizen, kunden(vorname, nachname, telefon, email), logen(name)')
+        .select('datum, zeitslot, status, anzahlung_betrag, gesamtbetrag, kinder_anzahl, erwachsene_anzahl, notizen, kunden(vorname, nachname, telefon, email), logen(name, hinweis)')
         .eq('id', reservierungId)
         .single()
 
@@ -39,7 +39,7 @@ export default async function ZahlungErfolgPage({ searchParams }: Props) {
         const kundeRaw = res.kunden
         const kunde = (Array.isArray(kundeRaw) ? kundeRaw[0] : kundeRaw) as { vorname: string; nachname: string; telefon: string | null; email: string | null } | null
         const logeRaw = res.logen
-        const loge = (Array.isArray(logeRaw) ? logeRaw[0] : logeRaw) as { name: string } | null
+        const loge = (Array.isArray(logeRaw) ? logeRaw[0] : logeRaw) as { name: string; hinweis: string | null } | null
         vorname = kunde?.vorname ?? ''
 
         datumAnzeige = new Date(res.datum + 'T00:00:00').toLocaleDateString('de-DE', {
@@ -97,6 +97,7 @@ export default async function ZahlungErfolgPage({ searchParams }: Props) {
                   datum: datumAnzeige,
                   zeitslot: zeitslotText,
                   logeName: loge?.name ?? 'Loge',
+                  logeHinweis: loge?.hinweis ?? null,
                   kinderAnzahl: res.kinder_anzahl ?? 0,
                   erwachseneAnzahl: res.erwachsene_anzahl ?? 0,
                   gesamtbetrag: Number(res.gesamtbetrag),

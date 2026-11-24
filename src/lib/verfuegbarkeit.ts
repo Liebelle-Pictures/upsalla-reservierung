@@ -18,7 +18,7 @@
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { getVerfuegbareSlots, logeIstVerfuegbarFuerSlot, istGeschlossen, type ZeitslotInfo } from '@/lib/utils/zeitslots'
 import { istPreisteuerterTag, getPreisTypLabel, ladePreisteuerteTage } from '@/lib/utils/feiertage'
-import { EXKLUSIV_AB_KINDER } from '@/lib/utils/belegung'
+import { EXKLUSIV_AB_KINDER, maxGruppenDerLoge } from '@/lib/utils/belegung'
 
 export type VerfuegbarkeitsModus = 'LENA' | 'ONLINE'
 
@@ -30,6 +30,11 @@ export interface LogeZeile {
   verfuegbarkeit_regel: string | null
   max_kinder: number
   online_buchbar: boolean
+  // Hinweis der Loge (Migration 015), z.B. BBQ Zelt draußen; kurz = Etikett im Widget
+  hinweis: string | null
+  hinweis_kurz: string | null
+  // Nur flexible Logen (Migration 016): 1 = eine Gruppe pro Slot, null = beliebig viele
+  max_gruppen?: number | null
 }
 
 export interface BelegungZeile {
@@ -57,6 +62,8 @@ export interface VerfuegbarSlot {
   teil_belegt: boolean
   bereits_kinder?: number
   max_kinder: number | null
+  // Nur bei Logen mit Hinweis vorhanden (immer als letztes Feld) — Lena sagt ihn dem Kunden
+  hinweis?: string
 }
 
 // Kleinster Rest, ab dem eine halb belegte Loge noch angeboten wird
@@ -64,7 +71,7 @@ const MINDEST_REST_KINDER = 6
 // Gleicher Fallback wie bisher in der Lena-Route
 const STANDARD_KAPAZITAET = 16
 
-const LOGEN_SPALTEN = 'id, name, ist_babywelt, kapazitaet_flexibel, verfuegbarkeit_regel, max_kinder, online_buchbar'
+const LOGEN_SPALTEN = 'id, name, ist_babywelt, kapazitaet_flexibel, verfuegbarkeit_regel, max_kinder, online_buchbar, hinweis, hinweis_kurz, max_gruppen'
 const BELEGUNG_SPALTEN = 'loge_id, zeitslot, kinder_anzahl, status, angenommen_von, online_hold_bis, ganze_loge'
 
 // Wie in reserviere_online: unbezahlter Online-Hold, dessen Frist abgelaufen ist
@@ -105,37 +112,49 @@ export function berechneFreieSlots(
   const relevanteLogen = online ? logen.filter(l => l.online_buchbar) : logen
 
   return relevanteLogen.flatMap(loge =>
-    slots.flatMap((s: ZeitslotInfo): VerfuegbarSlot[] => {
-      // Loge-spezifische Verfügbarkeitsregel (z.B. Runde Tische unten: am Wochenende nur vormittags)
-      if (!logeIstVerfuegbarFuerSlot(loge.verfuegbarkeit_regel, datumObj, s.nummer)) return []
-
-      const key = `${loge.id}-${s.nummer}`
-      const b = belegMap.get(key)
-      const kapazitaet = loge.max_kinder ?? STANDARD_KAPAZITAET
-      const basis = { loge_id: loge.id, loge_name: loge.name, ist_babywelt: loge.ist_babywelt, zeitslot: s.nummer, uhrzeit: `${s.start} - ${s.ende} Uhr` }
-
-      // Online: interne Sperrung blockiert die Loge komplett
-      if (online && b?.intern) return []
-
-      // Flexible Kapazität (z.B. BBQ Zelt): nur eine Gruppe; Lena ohne festen Deckel, online max_kinder
-      if (loge.kapazitaet_flexibel) {
-        if (b && b.anzahl >= 1) return []
-        return [{ ...basis, teil_belegt: false, max_kinder: online ? kapazitaet : null }]
-      }
-
-      // Vollständig frei
-      if (!b) return [{ ...basis, teil_belegt: false, max_kinder: kapazitaet }]
-
-      // Bereits 2 Gruppen oder exklusive Gruppe (≥10 Kinder oder „ganze Loge“) → voll belegt
-      if (b.anzahl >= 2 || b.kinder >= EXKLUSIV_AB_KINDER || b.ganz) return []
-
-      // Halbe Loge frei (erste Gruppe hat <10 Kinder, Platz für 2. Gruppe)
-      const rest = kapazitaet - b.kinder
-      if (rest < MINDEST_REST_KINDER) return []
-      const maxWeitere = online ? Math.min(rest, EXKLUSIV_AB_KINDER - 1) : rest
-      return [{ ...basis, teil_belegt: true, bereits_kinder: b.kinder, max_kinder: maxWeitere }]
-    }),
+    slots.flatMap((s: ZeitslotInfo): VerfuegbarSlot[] => mitHinweis(loge, freieSlotsDerLoge(loge, s))),
   )
+
+  // Freie Plätze einer Loge in einem Zeitslot (ohne Hinweis)
+  function freieSlotsDerLoge(loge: LogeZeile, s: ZeitslotInfo): VerfuegbarSlot[] {
+    // Loge-spezifische Verfügbarkeitsregel (z.B. Runde Tische unten: am Wochenende nur vormittags)
+    if (!logeIstVerfuegbarFuerSlot(loge.verfuegbarkeit_regel, datumObj, s.nummer)) return []
+
+    const key = `${loge.id}-${s.nummer}`
+    const b = belegMap.get(key)
+    const kapazitaet = loge.max_kinder ?? STANDARD_KAPAZITAET
+    const basis = { loge_id: loge.id, loge_name: loge.name, ist_babywelt: loge.ist_babywelt, zeitslot: s.nummer, uhrzeit: `${s.start} - ${s.ende} Uhr` }
+
+    // Online: interne Sperrung blockiert die Loge komplett
+    if (online && b?.intern) return []
+
+    // Flexible Kapazität (BBQ Zelt, Gruppen): Lena ohne festen Kinder-Deckel, online max_kinder.
+    // Gruppen pro Slot: Lena nach logen.max_gruppen (Gruppen: beliebig viele), online immer nur
+    // eine Gruppe (wie reserviere_online). Interne Sperrung blockiert die Loge.
+    if (loge.kapazitaet_flexibel) {
+      const maxGruppen = online ? 1 : maxGruppenDerLoge(loge)
+      if (b && (b.intern || (maxGruppen !== null && b.anzahl >= maxGruppen))) return []
+      return [{ ...basis, teil_belegt: false, max_kinder: online ? kapazitaet : null }]
+    }
+
+    // Vollständig frei
+    if (!b) return [{ ...basis, teil_belegt: false, max_kinder: kapazitaet }]
+
+    // Bereits 2 Gruppen oder exklusive Gruppe (≥10 Kinder oder „ganze Loge“) → voll belegt
+    if (b.anzahl >= 2 || b.kinder >= EXKLUSIV_AB_KINDER || b.ganz) return []
+
+    // Halbe Loge frei (erste Gruppe hat <10 Kinder, Platz für 2. Gruppe)
+    const rest = kapazitaet - b.kinder
+    if (rest < MINDEST_REST_KINDER) return []
+    const maxWeitere = online ? Math.min(rest, EXKLUSIV_AB_KINDER - 1) : rest
+    return [{ ...basis, teil_belegt: true, bereits_kinder: b.kinder, max_kinder: maxWeitere }]
+  }
+}
+
+// Hinweis als LETZTES Feld anhängen, nur bei Logen mit Hinweis — alle anderen Lena-Antworten
+// bleiben Byte für Byte gleich (Feldreihenfolge = JSON-Reihenfolge)
+function mitHinweis(loge: LogeZeile, slots: VerfuegbarSlot[]): VerfuegbarSlot[] {
+  return loge.hinweis ? slots.map(v => ({ ...v, hinweis: loge.hinweis as string })) : slots
 }
 
 async function ladeLogen(standortId: string): Promise<LogeZeile[]> {

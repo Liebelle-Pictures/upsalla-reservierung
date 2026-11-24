@@ -22,10 +22,15 @@ interface Props {
   kompakt?: boolean
 }
 
+// Farben/Label des Status (auch für die Gruppenliste im Kalender)
+export function statusStil(reservierung: Pick<Reservierung, 'status' | 'anzahlung_betrag'>) {
+  const vollbetragFaellig = reservierung.status === 'BESTAETIGT_BEZAHLT' && Number(reservierung.anzahlung_betrag) === 0
+  return vollbetragFaellig ? VOLLBETRAG_CONFIG : STATUS_CONFIG[reservierung.status]
+}
+
 export function ReservierungKarte({ reservierung, kompakt }: Props) {
   const router = useRouter()
-  const vollbetragFaellig = reservierung.status === 'BESTAETIGT_BEZAHLT' && Number(reservierung.anzahlung_betrag) === 0
-  const cfg = vollbetragFaellig ? VOLLBETRAG_CONFIG : STATUS_CONFIG[reservierung.status]
+  const cfg = statusStil(reservierung)
 
   if (kompakt) {
     return (

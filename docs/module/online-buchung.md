@@ -584,6 +584,71 @@ codul vechi: apelul fără `p_ganze_loge` (13 parametri, cum trimite `main`) fun
    `/buchen/upsalla` până la Übersicht.
 3. Merge `feature/ganze-loge` → `main` + deploy (doar după confirmarea lui Valeriu).
 
+## 11. Hinweis pro Loge (BBQ Zelt draußen) — branch `feature/logen-hinweis`, 24.11.2026
+
+**Cerință Upsalla:** BBQ Zelt e un cort în exterior, încălzit cu radiatoare pe gaz. Clientul trebuie să afle asta înainte
+să rezerve, online și la telefon. Soluție generală: orice lojă cu `logen.hinweis` îl afișează, fără cod special pentru Zelt.
+
+- **Migrația 015** (rulată 24.11.2026): `logen.hinweis` (text complet) + `logen.hinweis_kurz` (etichetă, max. 40 caractere),
+  completate pentru BBQ Zelt.
+- **Widget:** eticheta `hinweis_kurz` cu termometru pe card; caseta cu textul complet sub cardul selectat și în Übersicht
+  (rândul Loge). Lojile cu hinweis stau la finalul listei (API `tag`, sortare stabilă).
+- **Emailuri de confirmare:** caseta „Bitte beachten” în toate (online, webhook Stripe, `/zahlung/erfolg`, staff),
+  prin `logeHinweis` în `buchungsbestaetigungHtml`. Fără hinweis, HTML-ul e byte cu byte cel de dinainte.
+- **Lena:** `api/lena/verfuegbarkeit` adaugă `hinweis` doar la lojile care îl au, ca ultim câmp; `hinweis_kurz` nu ajunge
+  la Lena. Regula din prompt (spune hinweis-ul și întreabă înainte de create_reservation; BBQ Zelt după lojile din interior)
+  se publică în Retell separat (vezi 13).
+- **Teste:** `scripts/test-logen-hinweis.ts [--http]`; comparația Lenei `main` ↔ branch (150 zile): după eliminarea
+  `hinweis`, 0 diferențe; `hinweis` doar la BBQ Zelt, ca ultim câmp.
+
+## 12. Mai multe grupuri pe slot la loja „Gruppen” — branch `feature/logen-hinweis`, 24.11.2026
+
+**Cerință Upsalla:** loja Gruppen (Kita/școală) trebuie să primească oricâte grupuri în același slot. BBQ Zelt rămâne
+cu un singur grup.
+
+- **Migrația 016** (rulată 24.11.2026): `logen.max_gruppen integer default 1`, evaluată doar la lojile flexibile
+  (`kapazitaet_flexibel`): `1` = un grup pe slot, `n` = maxim n, `null` = nelimitat. Gruppen = `null`, BBQ Zelt = 1.
+  Lojile tematice păstrează regula cu 2 tische.
+- **Regula comună** în `src/lib/utils/belegung.ts`: `maxGruppenDerLoge`, `flexibleLogeHatPlatz` (o rezervare
+  `INTERN_GESPERRT` în slot blochează mereu loja), `pruefePersonalBelegung` (staff).
+- **Schimbare confirmată de Valeriu:** `max_gruppen` se aplică și rezervărilor de tip `GRUPPE` pe lojile flexibile (înainte
+  `GRUPPE` sărea peste orice verificare). BBQ Zelt e acum cu adevărat un singur grup, la Lena și la staff.
+- **Lena:** `verfuegbarkeit` (modul LENA) oferă Gruppen și când are deja grupuri (același format JSON); `reservierungen`
+  și `aendern` folosesc `max_gruppen`. **Limita zilnică** `LENA_GRUPPEN_MAX_KINDER_PRO_TAG = 200`
+  (`src/lib/lena/gruppen.ts`, `null` = fără limită): suma copiilor din rezervările `GRUPPE` ale zilei + grupul nou;
+  peste limită Lena primește un `hinweis` și trimite cererea cu `notiz_fuers_team` (ca la grupurile peste 150 de copii).
+  Se aplică și la `aendern` când se schimbă data sau numărul de copii. Staff-ul nu are limită.
+- **Protecția anti-duplicat a Lenei** (aceeași lojă și dată în 15 minute): la lojile cu mai multe grupuri contează doar dacă
+  e **același telefon**; altfel două grădinițe diferite în același sfert de oră s-ar bloca reciproc. Celelalte loje: neschimbat.
+- **Online:** neschimbat (`reserviere_online` și modul ONLINE: lojile flexibile au un grup; Gruppen nu e online).
+- **Calendar staff:** celula unei loje cu mai multe grupuri arată lista tuturor grupurilor (nume, status, copii), totalul
+  și butonul „+ Weitere Gruppe” (`GruppenListe.tsx`). BBQ Zelt: card întreg, fără „+ Zweite Gruppe” (era greșit).
+- **Tagesübersicht:** la mai multe grupuri în aceeași lojă: „Gruppe i/n · zus. X Kinder”.
+- **Teste:** `scripts/test-gruppen-loge.ts` (dev server; `--behalten` / `--aufraeumen` pentru capturi); comparația Lenei
+  `main` ↔ branch: în afară de `hinweis`, singura diferență = Gruppen oferită în cele 5 zile reale cu un grup existent.
+
+## 13. Publicarea în Retell (Lena) — pachet comun pentru 11 + 12
+
+Agent „Lena-Upsalla- Production” (`agent_62b509e2…`), LLM `llm_251384ef…`, versiunea activă înainte: **68**
+(backup local, în afara git: `retell/backup-2026-11-24/`). Cheia API: `RETELL_API_KEY` în `.env.local`.
+Pachetul (publicare doar după „publică” de la Valeriu):
+1. prompt nou (`retell/lena-system-prompt.txt`): regula hinweis/BBQ Zelt + regulile noi pentru grupuri;
+2. baza de cunoștințe completă (fișierul local; Retell avea versiunea din 16.09, fără regulile de grupuri din 18.09);
+3. URL-urile celor 7 tool-uri: `https://freizo.app/…` → `https://www.freizo.app/…` (header-ele neschimbate).
+
+## 14. Plan (neexecutat): cheie proprie pentru Lena → Freizo
+
+**Situația (24.11.2026):** `LENA_API_KEY` din Freizo (header `x-api-key` al tool-urilor Lenei) are aceeași valoare ca
+cheia API a contului Retell. Cine are acces la env-ul Freizo/Vercel are acces complet la contul Retell.
+**Ordinea sigură:**
+1. Generez o cheie nouă, aleatoare (32+ octeți), doar pentru Freizo: `LENA_API_KEY_NEU`.
+2. `pruefeLenaAuth` acceptă **temporar ambele** chei (veche + nouă), cu log care cheie a fost folosită. Deploy.
+   Valeriu pune `LENA_API_KEY_NEU` în Vercel (Production) înainte de deploy.
+3. În Retell: header-ul `x-api-key` al celor 7 tool-uri trece pe cheia nouă (o publicare nouă, cu diferențele arătate).
+4. Test: apeluri la telefon (verfuegbarkeit, rezervare, căutare) + log-urile arată doar cheia nouă câteva zile.
+5. Cheia veche e scoasă din `pruefeLenaAuth` și din env-ul Freizo (Vercel + `.env.local`); `LENA_API_KEY` = cheia nouă.
+   `RETELL_API_KEY` rămâne doar pentru administrarea Retell (local, nu în Vercel).
+Rollback la orice pas: Freizo acceptă încă ambele chei până la pasul 5.
 ## Incident 24.11.2026: rezervări Lena în `zeitslot = 2` în zile lucrătoare (branch `fix/zeitslot-pruefung`)
 
 **Simptom (Upsalla):** pe 24.11 calendarul arăta 3 rezervări, Tagesübersicht 4. Marvel Spiderman – Oberfeld (Lena, plătit)

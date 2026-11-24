@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { berechneGeburtstagsBetrag, berechneAnzahlung, berechneGruppenBetrag, gruppenPreisProKind, istGanzeLogeWirksam } from '@/lib/utils/preise'
-import { pruefePersonalBelegung } from '@/lib/utils/belegung'
+import { pruefePersonalBelegung, maxGruppenDerLoge } from '@/lib/utils/belegung'
 import { istPreisteuerterTag } from '@/lib/utils/feiertage'
 import { logeIstVerfuegbarFuerSlot, zeitslotZeitraum, istGeschlossen, istWochenende, GRUPPEN_ZEIT_ANZEIGE, slotExistiertAmTag } from '@/lib/utils/zeitslots'
 import { istGueltigeTelefonnummer } from '@/lib/utils/telefon'
@@ -77,7 +77,7 @@ export async function reservierungErstellen(
   // Loge-Info laden: Verfügbarkeitsregel + reale Kapazität
   const { data: logeInfo } = await supabaseAdmin
     .from('logen')
-    .select('verfuegbarkeit_regel, max_kinder, kapazitaet_flexibel')
+    .select('verfuegbarkeit_regel, max_kinder, kapazitaet_flexibel, max_gruppen')
     .eq('id', logeId)
     .single()
 
@@ -88,13 +88,14 @@ export async function reservierungErstellen(
   // „Ganze Loge (exklusiv)“: nur Geburtstage mit 1–9 Kindern in fester Loge, sonst ignoriert
   const ganzeLoge = istGeburtstagsTyp(typ) && istGanzeLogeWirksam(ganzeLogeGewuenscht, kinderAnzahl, logeInfo?.kapazitaet_flexibel === true)
 
-  // Doppelbelegung/Kapazität prüfen — gilt nicht für Gruppen (Kita/Schule) oder interne Sperrungen
-  const logeKapazitaetRelevant = typ !== 'GRUPPE' && typ !== 'INTERN'
+  // Doppelbelegung/Kapazität prüfen — nicht für interne Sperrungen; Gruppen (Kita/Schule) nur in
+  // flexiblen Logen (max_gruppen: BBQ Zelt eine Gruppe, Loge Gruppen beliebig viele). Kein Tageslimit.
+  const logeKapazitaetRelevant = typ !== 'INTERN' && (typ !== 'GRUPPE' || logeInfo?.kapazitaet_flexibel === true)
 
   if (logeKapazitaetRelevant) {
     const { data: aktiveBelegungen } = await supabaseAdmin
       .from('reservierungen')
-      .select('kinder_anzahl, ganze_loge')
+      .select('kinder_anzahl, ganze_loge, status')
       .eq('loge_id', logeId)
       .eq('datum', datum)
       .eq('zeitslot', zeitslot)
@@ -102,6 +103,7 @@ export async function reservierungErstellen(
 
     const fehler = pruefePersonalBelegung(aktiveBelegungen ?? [], {
       kinderAnzahl, ganzeLoge, flexibel: logeInfo?.kapazitaet_flexibel === true, maxKinder: logeInfo?.max_kinder ?? 16,
+      maxGruppen: logeInfo ? maxGruppenDerLoge(logeInfo) : 1,
     })
     if (fehler) return { fehler }
   }
@@ -299,12 +301,13 @@ export async function reservierungErstellen(
       // Aktuellen Stripe-Link lesen (wurde ggf. gerade gesetzt)
       const { data: aktuelleRes } = await supabaseAdmin
         .from('reservierungen')
-        .select('stripe_payment_link, logen(name)')
+        .select('stripe_payment_link, logen(name, hinweis)')
         .eq('id', reservierung.id)
         .single()
 
       const logeData = aktuelleRes?.logen
-      const logeName = (Array.isArray(logeData) ? logeData[0] : logeData as unknown as { name: string } | null)?.name ?? 'Loge'
+      const logeObj = (Array.isArray(logeData) ? logeData[0] : logeData) as unknown as { name: string; hinweis: string | null } | null
+      const logeName = logeObj?.name ?? 'Loge'
 
       const { erzeugeReservierungICS } = await import('@/lib/utils/ics')
 
@@ -317,6 +320,7 @@ export async function reservierungErstellen(
           datum: datumAnzeige,
           zeitslot: zeitslotText,
           logeName,
+          logeHinweis: logeObj?.hinweis ?? null,
           kinderAnzahl,
           erwachseneAnzahl,
           gesamtbetrag,

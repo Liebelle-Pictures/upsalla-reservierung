@@ -243,3 +243,14 @@ export function GeteiltSymbol({ className = 'h-4 w-4' }: { className?: string })
     </svg>
   )
 }
+
+// Hinweis einer Loge (z.B. BBQ Zelt draußen, beheizt): einfaches Thermometer, gleicher Strichstil
+export function HinweisSymbol({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden focusable="false" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M10 13.5V5a2 2 0 0 1 4 0v8.5a4 4 0 1 1-4 0Z" />
+      <path d="M12 9v6.5" />
+      <path d="M17 6h2M17 9.5h2" />
+    </svg>
+  )
+}

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { pruefeLenaAuth } from '@/lib/lena/auth'
-import { istExklusiveBelegung } from '@/lib/utils/belegung'
+import { istExklusiveBelegung, flexibleLogeHatPlatz, maxGruppenDerLoge } from '@/lib/utils/belegung'
+import { LENA_GRUPPEN_MAX_KINDER_PRO_TAG, gruppenKinderAmTag, gruppenTageslimitUeberschritten, hinweisTageslimit } from '@/lib/lena/gruppen'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { sendeSMS } from '@/lib/twilio/client'
 import { berechneGesamtbetrag, berechneAnzahlung, berechneGruppenBetrag, gruppenPreisProKind } from '@/lib/utils/preise'
@@ -132,10 +133,15 @@ export async function POST(request: NextRequest) {
   // oder Loge korrigiert statt die vorherige Reservierung zu ändern) mehrere separate
   // Reservierungen + Stripe-Links + SMS erzeugen. Bewusst OHNE kinder_anzahl im Abgleich —
   // gerade eine Korrektur der Kinderzahl zwischen zwei Versuchen ist der häufigste Fall.
+  // Ausnahme Logen mit mehreren Gruppen pro Slot (max_gruppen ≠ 1, z.B. Loge „Gruppen“): dort
+  // ist eine zweite Lena-Buchung derselben Loge/desselben Tages meist eine ANDERE Kita/Schule →
+  // nur als Duplikat werten, wenn dieselbe Telefonnummer bucht (Migration 016).
+  const { data: dupLoge } = await supabaseAdmin.from('logen').select('kapazitaet_flexibel, max_gruppen').eq('id', loge_id).maybeSingle()
+  const mehrereGruppen = !!dupLoge?.kapazitaet_flexibel && maxGruppenDerLoge(dupLoge) !== 1
   const fuenfzehnMinutenVorher = new Date(Date.now() - 15 * 60 * 1000).toISOString()
-  const { data: kuerzlichErstellt } = await supabaseAdmin
+  let dupAbfrage = supabaseAdmin
     .from('reservierungen')
-    .select('id')
+    .select(mehrereGruppen ? 'id, kunden!inner(telefon)' : 'id')
     .eq('loge_id', loge_id)
     .eq('datum', datumKorrigiert)
     // Nur eigene Lena-Buchungen — eine fremde Online-Buchung ist kein Duplikat dieses Anrufs
@@ -143,9 +149,12 @@ export async function POST(request: NextRequest) {
     .eq('angenommen_von', 'KI LENA')
     .neq('status', 'STORNIERT')
     .gte('erstellt_am', fuenfzehnMinutenVorher)
+  if (mehrereGruppen) dupAbfrage = dupAbfrage.eq('kunden.telefon', telefon)
+  const { data: kuerzlichErstelltRoh } = await dupAbfrage
     .order('erstellt_am', { ascending: false })
     .limit(1)
     .maybeSingle()
+  const kuerzlichErstellt = kuerzlichErstelltRoh as { id: string } | null
 
   if (kuerzlichErstellt) {
     return NextResponse.json({ hinweis: `Es wurde vor Kurzem bereits eine sehr ähnliche Reservierung für dieses Datum und diese Loge angelegt (ID: ${kuerzlichErstellt.id}). NICHT erneut mit create_reservation anlegen. Falls ein Detail wie Name oder Telefonnummer korrigiert werden muss, nutze change_reservation mit dieser ID. Falls es sich um eine andere, neue Familie handelt, das dem Kunden mitteilen und das Team informieren lassen.` })
@@ -154,7 +163,7 @@ export async function POST(request: NextRequest) {
   // Loge-Info laden: Verfügbarkeitsregel + reale Kapazität
   const { data: logeInfo } = await supabaseAdmin
     .from('logen')
-    .select('verfuegbarkeit_regel, max_kinder, kapazitaet_flexibel')
+    .select('verfuegbarkeit_regel, max_kinder, kapazitaet_flexibel, max_gruppen')
     .eq('id', loge_id)
     .single()
 
@@ -168,13 +177,22 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ hinweis: `Gruppen über 150 Kinder kann ich nicht selbstständig bestätigen (angefragt: ${kinder_anzahl} Kinder). Bitte den Kunden bitten, das Team direkt zu kontaktieren — Name, Telefonnummer und gewünschter Termin sollten trotzdem notiert werden, damit das Team sich meldet.` })
   }
 
-  // Doppelbelegung/Kapazität prüfen — gilt nicht für Gruppen (Kita/Schule) oder interne Sperrungen
-  const logeKapazitaetRelevant = typ !== 'GRUPPE' && typ !== 'INTERN'
+  // Tageslimit für Gruppen, die Lena selbst bestätigt (Personal: kein Limit) — Migration 016
+  if (typ === 'GRUPPE' && LENA_GRUPPEN_MAX_KINDER_PRO_TAG !== null) {
+    const bereits = await gruppenKinderAmTag(WUPPERTAL_STANDORT_ID, datumKorrigiert)
+    if (gruppenTageslimitUeberschritten(bereits, kinder_anzahl)) {
+      return NextResponse.json({ hinweis: hinweisTageslimit(bereits, kinder_anzahl, LENA_GRUPPEN_MAX_KINDER_PRO_TAG) })
+    }
+  }
+
+  // Doppelbelegung/Kapazität prüfen — gilt nicht für interne Sperrungen; Gruppen (Kita/Schule)
+  // nur in flexiblen Logen (max_gruppen: BBQ Zelt eine Gruppe, Loge Gruppen beliebig viele)
+  const logeKapazitaetRelevant = typ !== 'INTERN' && (typ !== 'GRUPPE' || logeInfo?.kapazitaet_flexibel === true)
 
   if (logeKapazitaetRelevant) {
     const { data: aktiveBelegungen } = await supabaseAdmin
       .from('reservierungen')
-      .select('kinder_anzahl, ganze_loge')
+      .select('kinder_anzahl, ganze_loge, status')
       .eq('loge_id', loge_id)
       .eq('datum', datumKorrigiert)
       .eq('zeitslot', zeitslot)
@@ -184,8 +202,8 @@ export async function POST(request: NextRequest) {
     const bereitsKinder = belegungen.reduce((s, r) => s + r.kinder_anzahl, 0)
 
     if (logeInfo?.kapazitaet_flexibel) {
-      // z.B. BBQ Zelt: keine feste Obergrenze, aber nur eine Gruppe gleichzeitig
-      if (belegungen.length >= 1) {
+      // z.B. BBQ Zelt: keine feste Kinder-Obergrenze, Gruppen pro Slot nach logen.max_gruppen
+      if (!flexibleLogeHatPlatz(belegungen, maxGruppenDerLoge(logeInfo))) {
         return NextResponse.json({ hinweis: 'Dieser Slot ist bereits belegt. Bitte einen anderen Termin oder eine andere Loge wählen.' })
       }
     } else {
