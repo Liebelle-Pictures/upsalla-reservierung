@@ -47,3 +47,6 @@ Manuelle_Nacherfassung.csv
 
 # Screenshots Online-Buchung (lokal, nicht versionieren)
 /.capturi-faza5/
+
+# Backup des aktiven Retell-Stands (Prompt/LLM/KB), nur lokal
+retell/backup-2026-11-24/

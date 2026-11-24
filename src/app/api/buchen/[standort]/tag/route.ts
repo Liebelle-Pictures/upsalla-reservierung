@@ -25,6 +25,9 @@ interface LogeAntwort {
   flexibel: boolean
   // Foto der Loge (Migration 012), sonst null → Widget zeigt das Themen-Symbol
   bild_url: string | null
+  // Hinweis der Loge (Migration 015): ganzer Text + kurzes Etikett für die Karte, sonst null
+  hinweis: string | null
+  hinweis_kurz: string | null
 }
 
 interface SlotAntwort {
@@ -53,6 +56,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<'/api/buchen/[
     ladeLogenBilder(standort.id),
   ])
   const flexibel = new Set(ergebnis.logen.filter(l => l.kapazitaet_flexibel).map(l => l.id))
+  const logenInfo = new Map(ergebnis.logen.map(l => [l.id, l]))
   if (ergebnis.geschlossen) {
     return NextResponse.json({ datum, buchbar: false, grund: 'geschlossen', slots: [] }, { headers: KEIN_CACHE })
   }
@@ -71,7 +75,11 @@ export async function GET(request: NextRequest, ctx: RouteContext<'/api/buchen/[
         geteilt: v.teil_belegt,
         flexibel: flexibel.has(v.loge_id),
         bild_url: bilder.get(v.loge_id) ?? null,
-      })),
+        hinweis: logenInfo.get(v.loge_id)?.hinweis ?? null,
+        hinweis_kurz: logenInfo.get(v.loge_id)?.hinweis_kurz ?? null,
+      }))
+      // Logen mit Hinweis (z.B. BBQ Zelt draußen) ans Ende, sonst Reihenfolge wie bisher (stabil)
+      .sort((a, b) => Number(!!a.hinweis) - Number(!!b.hinweis)),
   }))
 
   return NextResponse.json({

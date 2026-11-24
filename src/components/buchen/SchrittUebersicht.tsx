@@ -7,6 +7,7 @@ import {
   type Kontakt, type LogeOption, type Schritt, type SlotOption,
 } from './wizardLogik'
 import { Karte, SchrittTitel } from './ui'
+import { HinweisKasten } from './SchrittLoge'
 import { GeteiltSymbol, LogenBild } from './LogenSymbol'
 
 function Zeile({ label, wert, schritt, onAendern }: { label: string; wert: ReactNode; schritt?: Schritt; onAendern?: (s: Schritt) => void }) {
@@ -56,6 +57,7 @@ export function SchrittUebersicht({ datum, slot, loge, kinder, erwachsene, woche
             {etikett === 'ganz'
               ? <span className="mt-1 block text-[13px] font-semibold text-ups-gruen">{ganzeLoge ? 'Ganze Loge – nur für euch' : TEXT_GANZ}</span>
               : <span className="mt-1.5 flex gap-1.5 rounded-xl bg-ups-creme/70 px-2.5 py-1.5 text-left text-[13px] font-semibold leading-snug text-[#6b4a00]"><GeteiltSymbol className="mt-px h-4 w-4 shrink-0" />{etikett === 'tisch_belegt' ? TEXT_TISCH_BELEGT_LANG : TEXT_TISCH_FREI_LANG}</span>}
+            {loge.hinweis && <HinweisKasten text={loge.hinweis} className="mt-1.5 text-[13px]" />}
           </>} schritt={3} onAendern={onAendern} />
           <Zeile label="Kontakt" wert={<>{kontakt.vorname} {kontakt.nachname}<br /><span className="font-semibold">{kontakt.telefon}</span><br /><span className="font-semibold">{kontakt.email}</span></>} schritt={4} onAendern={onAendern} />
           {kontakt.notizen.trim() && <Zeile label="Nachricht" wert={<span className="font-semibold">{kontakt.notizen}</span>} schritt={4} onAendern={onAendern} />}

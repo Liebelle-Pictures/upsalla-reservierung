@@ -69,6 +69,24 @@ export interface BuchungsbestaetigungParams {
   gesamtbetrag: number
   anzahlungBetrag: number
   stripePaymentLink: string | null
+  // Hinweis der Loge (logen.hinweis, z.B. BBQ Zelt draußen) — Kasten unter den Details
+  logeHinweis?: string | null
+}
+
+function escapeHtmlText(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
+// Hinweis-Kasten (gelb) — nur wenn die Loge einen Hinweis hat, sonst leerer String
+export function logeHinweisBox(hinweis: string | null | undefined): string {
+  if (!hinweis) return ''
+  return `
+        <table width="100%" cellpadding="0" cellspacing="0" style="background:#FFFBEB; border:1.5px solid #FCD34D; border-radius:12px; margin-bottom:24px;">
+          <tr><td style="padding:16px 24px;">
+            <div style="font-size:11px; font-weight:700; color:#B45309; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:8px;">Bitte beachten</div>
+            <div style="font-size:14px; color:#78350F; line-height:1.6;">${escapeHtmlText(hinweis)}</div>
+          </td></tr>
+        </table>`
 }
 
 export function buchungsbestaetigungHtml(p: BuchungsbestaetigungParams): string {
@@ -122,7 +140,7 @@ export function buchungsbestaetigungHtml(p: BuchungsbestaetigungParams): string 
               ${zeile('Anzahlung', `${p.anzahlungBetrag.toFixed(2)} €`)}
             </table>
           </td></tr>
-        </table>
+        </table>${logeHinweisBox(p.logeHinweis)}
 
         <table width="100%" cellpadding="0" cellspacing="0" style="background:#F8F7FF; border:1.5px solid #E5E7EB; border-radius:12px; margin-bottom:24px;">
           <tr><td style="padding:18px 24px;">

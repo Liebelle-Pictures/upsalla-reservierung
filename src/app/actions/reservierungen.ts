@@ -295,12 +295,13 @@ export async function reservierungErstellen(
       // Aktuellen Stripe-Link lesen (wurde ggf. gerade gesetzt)
       const { data: aktuelleRes } = await supabaseAdmin
         .from('reservierungen')
-        .select('stripe_payment_link, logen(name)')
+        .select('stripe_payment_link, logen(name, hinweis)')
         .eq('id', reservierung.id)
         .single()
 
       const logeData = aktuelleRes?.logen
-      const logeName = (Array.isArray(logeData) ? logeData[0] : logeData as unknown as { name: string } | null)?.name ?? 'Loge'
+      const logeObj = (Array.isArray(logeData) ? logeData[0] : logeData) as unknown as { name: string; hinweis: string | null } | null
+      const logeName = logeObj?.name ?? 'Loge'
 
       const { erzeugeReservierungICS } = await import('@/lib/utils/ics')
 
@@ -313,6 +314,7 @@ export async function reservierungErstellen(
           datum: datumAnzeige,
           zeitslot: zeitslotText,
           logeName,
+          logeHinweis: logeObj?.hinweis ?? null,
           kinderAnzahl,
           erwachseneAnzahl,
           gesamtbetrag,

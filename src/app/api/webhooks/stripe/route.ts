@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
 
       const { data: res } = await supabaseAdmin
         .from('reservierungen')
-        .select('kunde_id, datum, zeitslot, kinder_anzahl, erwachsene_anzahl, gesamtbetrag, anzahlung_betrag, kunden(vorname, nachname, telefon, email), logen(name)')
+        .select('kunde_id, datum, zeitslot, kinder_anzahl, erwachsene_anzahl, gesamtbetrag, anzahlung_betrag, kunden(vorname, nachname, telefon, email), logen(name, hinweis)')
         .eq('id', reservierungId)
         .single()
 
@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
         const darfSenden = await beansprucheZahlungsbestaetigung(reservierungId, 'Webhook')
         const kunde = (Array.isArray(res.kunden) ? res.kunden[0] : res.kunden) as { vorname: string; nachname: string; telefon: string | null; email: string | null } | null
         const logeRaw = res.logen
-        const loge = (Array.isArray(logeRaw) ? logeRaw[0] : logeRaw) as unknown as { name: string } | null
+        const loge = (Array.isArray(logeRaw) ? logeRaw[0] : logeRaw) as unknown as { name: string; hinweis: string | null } | null
         const logeName = loge?.name ?? 'Loge'
         const datumAnzeige = new Date(res.datum + 'T00:00:00').toLocaleDateString('de-DE', {
           weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric',
@@ -146,6 +146,7 @@ export async function POST(request: NextRequest) {
                   datum: datumAnzeige,
                   zeitslot: `Slot ${res.zeitslot} — ${start}–${ende} Uhr`,
                   logeName,
+                  logeHinweis: loge?.hinweis ?? null,
                   kinderAnzahl: res.kinder_anzahl,
                   erwachseneAnzahl: res.erwachsene_anzahl,
                   gesamtbetrag: res.gesamtbetrag,

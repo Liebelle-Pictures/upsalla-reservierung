@@ -584,6 +584,23 @@ codul vechi: apelul fără `p_ganze_loge` (13 parametri, cum trimite `main`) fun
    `/buchen/upsalla` până la Übersicht.
 3. Merge `feature/ganze-loge` → `main` + deploy (doar după confirmarea lui Valeriu).
 
+## 11. Hinweis pro Loge (BBQ Zelt draußen) — branch `feature/logen-hinweis`, 24.11.2026
+
+**Cerință Upsalla:** BBQ Zelt e un cort în exterior, încălzit cu radiatoare pe gaz. Clientul trebuie să afle asta înainte
+să rezerve, online și la telefon. Soluție generală: orice lojă cu `logen.hinweis` îl afișează, fără cod special pentru Zelt.
+
+- **Migrația 015** (rulată 24.11.2026): `logen.hinweis` (text complet) + `logen.hinweis_kurz` (etichetă, max. 40 caractere),
+  completate pentru BBQ Zelt.
+- **Widget:** eticheta `hinweis_kurz` cu termometru pe card; caseta cu textul complet sub cardul selectat și în Übersicht
+  (rândul Loge). Lojile cu hinweis stau la finalul listei (API `tag`, sortare stabilă).
+- **Emailuri de confirmare:** caseta „Bitte beachten” în toate (online, webhook Stripe, `/zahlung/erfolg`, staff),
+  prin `logeHinweis` în `buchungsbestaetigungHtml`. Fără hinweis, HTML-ul e byte cu byte cel de dinainte.
+- **Lena:** `api/lena/verfuegbarkeit` adaugă `hinweis` doar la lojile care îl au, ca ultim câmp; `hinweis_kurz` nu ajunge
+  la Lena. Regula din prompt (spune hinweis-ul și întreabă înainte de create_reservation; BBQ Zelt după lojile din interior)
+  se publică în Retell separat (vezi 13).
+- **Teste:** `scripts/test-logen-hinweis.ts [--http]`; comparația Lenei `main` ↔ branch (150 zile): după eliminarea
+  `hinweis`, 0 diferențe; `hinweis` doar la BBQ Zelt, ca ultim câmp.
+
 ## Status
 
 - [x] Faza 0  - [x] Faza 1  - [x] Faza 2  - [x] Faza 3

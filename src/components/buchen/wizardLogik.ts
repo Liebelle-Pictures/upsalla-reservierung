@@ -36,6 +36,9 @@ export interface LogeOption {
   flexibel: boolean
   // Foto der Loge (Migration 012) oder null → Symbol
   bild_url: string | null
+  // Hinweis der Loge (Migration 015), z.B. „Draußen · beheiztes Zelt“ + ganzer Text, sonst null
+  hinweis: string | null
+  hinweis_kurz: string | null
 }
 
 // ─── Logen-Regel und Etiketten (Modul „Ganze Loge“, docs/module/online-buchung.md, 10) ─────
