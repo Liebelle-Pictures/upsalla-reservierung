@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/server'
 import { berechneGeburtstagsBetrag, berechneAnzahlung, berechneGruppenBetrag, gruppenPreisProKind, istGanzeLogeWirksam } from '@/lib/utils/preise'
 import { pruefePersonalBelegung } from '@/lib/utils/belegung'
 import { istPreisteuerterTag } from '@/lib/utils/feiertage'
-import { logeIstVerfuegbarFuerSlot, zeitslotZeitraum, istGeschlossen, istWochenende, GRUPPEN_ZEIT_ANZEIGE } from '@/lib/utils/zeitslots'
+import { logeIstVerfuegbarFuerSlot, zeitslotZeitraum, istGeschlossen, istWochenende, GRUPPEN_ZEIT_ANZEIGE, slotExistiertAmTag } from '@/lib/utils/zeitslots'
 import { istGueltigeTelefonnummer } from '@/lib/utils/telefon'
 import { WUPPERTAL_STANDORT_ID } from '@/lib/config'
 import { erstelleAnzahlungsSession } from '@/lib/stripe/client'
@@ -68,6 +68,10 @@ export async function reservierungErstellen(
   }
   if (typ === 'GRUPPE' && istWochenende(new Date(datum + 'T00:00:00'))) {
     return { fehler: 'Gruppenbuchungen sind nur Montag bis Freitag möglich, nicht am Wochenende.' }
+  }
+  // Gibt es den Zeitslot an diesem Tag? (Wochentag: nur Slot 1)
+  if (!slotExistiertAmTag(new Date(datum + 'T00:00:00'), zeitslot, await istPreisteuerterTag(new Date(datum + 'T00:00:00')))) {
+    return { fehler: 'Diesen Zeitslot gibt es an diesem Tag nicht (an Wochentagen nur 15:00–19:00 Uhr).' }
   }
 
   // Loge-Info laden: Verfügbarkeitsregel + reale Kapazität

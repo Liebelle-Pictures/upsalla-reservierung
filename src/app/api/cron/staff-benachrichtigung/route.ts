@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin'
 import { sendeEmail } from '@/lib/resend/client'
 import { istPreisteuerterTag } from '@/lib/utils/feiertage'
 import { zeitslotZeitraum } from '@/lib/utils/zeitslots'
+import { findeUngueltigeSlots } from '@/lib/zeitslotPruefung'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,7 +15,25 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ fehler: 'Unauthorized' }, { status: 401 })
   }
 
-  // Reservierungen die vor mehr als 72h erstellt wurden und noch nicht bezahlt sind
+  // 1. Absicherung: künftige Reservierungen in einem Zeitslot, den es an dem Tag nicht gibt
+  // (fehlen im Kalender). Eigene E-Mail, unabhängig von den offenen Anzahlungen.
+  const heute = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })
+  const ungueltig = await findeUngueltigeSlots(heute)
+  if (ungueltig.length > 0) {
+    console.error(`[Staff-Benachrichtigung] ${ungueltig.length} Reservierung(en) in ungültigem Zeitslot:`, ungueltig.map(u => u.id).join(', '))
+    try {
+      const zeilen = ungueltig.map(u => `<tr><td style="padding:6px 10px;">${new Date(u.datum + 'T00:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })}</td><td style="padding:6px 10px;">${u.loge}</td><td style="padding:6px 10px;font-weight:700;">${u.kunde}</td><td style="padding:6px 10px;">Slot ${u.zeitslot}</td><td style="padding:6px 10px;">${u.angenommen_von ?? '—'}</td><td style="padding:6px 10px;"><a href="https://www.freizo.app/reservierungen/${u.id}">öffnen</a></td></tr>`).join('')
+      await sendeEmail({
+        an: STAFF_EMAIL,
+        betreff: `⚠️ ${ungueltig.length} Reservierung${ungueltig.length !== 1 ? 'en' : ''} in einem Zeitslot, den es an dem Tag nicht gibt — Upsalla`,
+        html: `<div style="font-family:system-ui,sans-serif;"><p>Diese Reservierungen stehen in einem Zeitslot, den es an ihrem Tag nicht gibt (z.B. Slot 2 an einem Wochentag). Im Kalender erscheinen sie nur als Warnung oben, und die Loge kann doppelt vergeben werden. Bitte prüfen und den Zeitslot korrigieren.</p><table style="border-collapse:collapse;">${zeilen}</table></div>`,
+      })
+    } catch (e) {
+      console.error('[Staff-Benachrichtigung] E-Mail ungültige Zeitslots fehlgeschlagen:', e)
+    }
+  }
+
+  // 2. Reservierungen die vor mehr als 72h erstellt wurden und noch nicht bezahlt sind
   const vor72h = new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString()
 
   const { data: reservierungen, error } = await supabaseAdmin
@@ -30,7 +49,7 @@ export async function GET(request: NextRequest) {
 
   if (!reservierungen || reservierungen.length === 0) {
     console.log('[Staff-Benachrichtigung] Keine offenen Anzahlungen nach 72h')
-    return NextResponse.json({ gesendet: 0, hinweis: 'Keine offenen Anzahlungen' })
+    return NextResponse.json({ gesendet: 0, hinweis: 'Keine offenen Anzahlungen', ungueltige_zeitslots: ungueltig.length })
   }
 
   // E-Mail mit allen offenen Reservierungen zusammenstellen
@@ -125,7 +144,7 @@ export async function GET(request: NextRequest) {
       html,
     })
     console.log(`[Staff-Benachrichtigung] E-Mail gesendet: ${reservierungen.length} offene Reservierungen`)
-    return NextResponse.json({ gesendet: 1, offene: reservierungen.length })
+    return NextResponse.json({ gesendet: 1, offene: reservierungen.length, ungueltige_zeitslots: ungueltig.length })
   } catch (e) {
     console.error('[Staff-Benachrichtigung] E-Mail-Fehler:', e)
     return NextResponse.json({ fehler: 'E-Mail konnte nicht gesendet werden' }, { status: 500 })
