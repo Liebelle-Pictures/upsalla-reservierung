@@ -636,6 +636,13 @@ Pachetul (publicare doar după „publică” de la Valeriu):
 2. baza de cunoștințe completă (fișierul local; Retell avea versiunea din 16.09, fără regulile de grupuri din 18.09);
 3. URL-urile celor 7 tool-uri: `https://freizo.app/…` → `https://www.freizo.app/…` (header-ele neschimbate).
 
+**Publicat 24.11.2026:** `POST /create-agent-version` (base 68) → ciornă v69 (agent + LLM); `PATCH /update-retell-llm`
+(prompt + URL-uri; un LLM publicat nu poate fi modificat, de aceea întâi ciorna); `POST /publish-agent-version` v69.
+Baza de cunoștințe: documentul nou adăugat (`kb_source_82951a97…`), sursa veche (`kb_source_00da0b51…`) ștearsă. Baza de
+cunoștințe nu are versiuni: schimbarea e imediat live. Verificat prin API: agent v69 publicat, prompt = fișierul local,
+7 URL-uri pe www, header-ele identice cu v68. Rollback: `POST /create-agent-version` cu `base_version: 68` + publicare,
+iar baza de cunoștințe din `retell/backup-2026-11-24/wissensdatenbank-retell.txt`.
+
 ## 14. Plan (neexecutat): cheie proprie pentru Lena → Freizo
 
 **Situația (24.11.2026):** `LENA_API_KEY` din Freizo (header `x-api-key` al tool-urilor Lenei) are aceeași valoare ca
