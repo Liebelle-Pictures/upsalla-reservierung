@@ -9,6 +9,8 @@ import { logeIstVerfuegbarFuerSlot } from '@/lib/utils/zeitslots'
 import { istExklusiveBelegung } from '@/lib/utils/belegung'
 import { ReservierungKarte } from './ReservierungKarte'
 import { FreierSlot } from './FreierSlot'
+import { NichtAngezeigtWarnung } from './NichtAngezeigtWarnung'
+import { nichtAngezeigteReservierungen } from '@/lib/utils/kalenderPruefung'
 
 interface LogeKonfig {
   farbe: string
@@ -228,6 +230,9 @@ function LogenReihe({ datum, logen, reservierungen, zeitslots }: ReiheProps) {
 }
 
 export function KalenderGrid({ datum, logen, reservierungen, zeitslots }: Props) {
+  const nichtAngezeigt = nichtAngezeigteReservierungen(reservierungen, logen.map(l => l.id), zeitslots.map(s => s.nummer))
+  const warnung = <NichtAngezeigtWarnung eintraege={nichtAngezeigt} logenNamen={new Map(logen.map(l => [l.id, l.name]))} />
+
   if (logen.length === 0) {
     return (
       <div
@@ -239,6 +244,7 @@ export function KalenderGrid({ datum, logen, reservierungen, zeitslots }: Props)
     )
   }
 
+
   // Hauptlogen oben, Sonder-/Babywelt-Logen (BBQ Zelt, Runde Tische unten,
   // Babywelt) als eigene Reihe darunter — klare visuelle Trennung wichtig/speziell
   const hauptLogen = logen.filter(l => !istSonderloge(l))
@@ -246,6 +252,7 @@ export function KalenderGrid({ datum, logen, reservierungen, zeitslots }: Props)
 
   return (
     <div className="flex flex-col gap-5">
+      {warnung}
       {hauptLogen.length > 0 && (
         <LogenReihe datum={datum} logen={hauptLogen} reservierungen={reservierungen} zeitslots={zeitslots} />
       )}

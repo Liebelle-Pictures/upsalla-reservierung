@@ -584,6 +584,36 @@ codul vechi: apelul fără `p_ganze_loge` (13 parametri, cum trimite `main`) fun
    `/buchen/upsalla` până la Übersicht.
 3. Merge `feature/ganze-loge` → `main` + deploy (doar după confirmarea lui Valeriu).
 
+## Incident 24.11.2026: rezervări Lena în `zeitslot = 2` în zile lucrătoare (branch `fix/zeitslot-pruefung`)
+
+**Simptom (Upsalla):** pe 24.11 calendarul arăta 3 rezervări, Tagesübersicht 4. Marvel Spiderman – Oberfeld (Lena, plătit)
+avea `zeitslot = 2` într-o zi lucrătoare (acolo există doar slotul 1, 15:00–19:00) → lipsea din calendar, loja părea liberă.
+
+**Diagnoză (doar citire):** 7 rezervări nestornate cu slotul 2 în zile fără preț de weekend, toate de la KI LENA: 2 viitoare
+(24.11 Oberfeld, 14.12 Dahlhaus) și 5 trecute (10.09, 16.09, 09.10, 16.10, 02.11); 5 dintre ele se suprapuneau cu o
+rezervare în slotul 1 al aceleiași loje (verificarea de ocupare filtrează după `zeitslot`). Clienții au primit totuși ora
+corectă (slotul 2 în zi lucrătoare se afișează tot 15:00–19:00).
+**Cauză:** în apelul Retell (11.11, agent v68) `check_availability` a întors doar slotul 1, dar Lena a întrebat
+„vormittags oder nachmittags?” și a trimis `zeitslot: 2`; `api/lena/reservierungen` nu verifica dacă slotul există în ziua
+respectivă. Același defect: `aendern` (mutare pe altă dată păstra slotul vechi) și formularul staff Neu.
+
+**Corecție date (rulată de Valeriu, 24.11.2026):** Oberfeld 24.11 și Quick 10.09 → `zeitslot = 1` (slotul 1 liber).
+14.12 Einhorn Schloss (Dahlhaus 6 copii + Weber 7 copii): decide Upsalla (mutare sau loje împărțită). Conflictele din trecut
+rămân neatinse.
+
+**Fix:**
+1. `slotExistiertAmTag` + `hinweisSlotGibtEsNicht` în `zeitslots.ts` (sursă comună; `slotExistiert` online o folosește).
+2. Lena `reservierungen`: slot inexistent → hinweis („nur einen Termin: 15:00–19:00 Uhr (zeitslot=1) … erneut aufrufen”),
+   fără rezervare (refuz, nu corecție automată: Lena trebuie să confirme ora cu clientul).
+3. Lena `aendern`: același control când se schimbă data sau slotul.
+4. Staff Neu: mesaj de eroare.
+5. Calendar: `nichtAngezeigteReservierungen` + banda „⚠ … passt nicht ins Raster dieses Tages” (slot inexistent sau lojă
+   inactivă) — calendarul nu mai poate ascunde o rezervare.
+6. Cron zilnic `staff-benachrichtigung`: email separat către staff pentru rezervări viitoare în sloturi inexistente
+   (`src/lib/zeitslotPruefung.ts`).
+7. Retell (pachetul „publică”): „Liefert check_availability nur zeitslot 1, NIE nach vormittags/nachmittags fragen.”
+8. Test: `scripts/test-zeitslot-pruefung.ts` (dev server; `TEST_BASIS_URL` pentru alt port).
+
 ## Status
 
 - [x] Faza 0  - [x] Faza 1  - [x] Faza 2  - [x] Faza 3

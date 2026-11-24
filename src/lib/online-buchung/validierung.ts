@@ -2,7 +2,7 @@
 
 import { MIN_VORLAUF_TAGE, MAX_VORAUS_TAGE, ZEITZONE } from './konfiguration'
 import { istGueltigeTelefonnummer, zuE164 } from '@/lib/utils/telefon'
-import { istGeschlossen, getVerfuegbareSlots } from '@/lib/utils/zeitslots'
+import { istGeschlossen, getVerfuegbareSlots, slotExistiertAmTag } from '@/lib/utils/zeitslots'
 
 // Strikt 'YYYY-MM-DD' und ein echtes Kalenderdatum (kein 2026-02-31)
 export function istGueltigesDatum(wert: string | null | undefined): wert is string {
@@ -169,7 +169,7 @@ export function validiereBuchungsanfrage(body: unknown, jetzt: Date = new Date()
 
 // Gibt es diesen Slot an diesem Tag? istTeuerterTag aus istPreisteuerterTag (inkl. Feiertage/Ferien).
 export function slotExistiert(datum: string, zeitslot: number, istTeuerterTag: boolean): boolean {
-  return getVerfuegbareSlots(new Date(datum + 'T00:00:00'), istTeuerterTag).some(s => s.nummer === zeitslot)
+  return slotExistiertAmTag(new Date(datum + 'T00:00:00'), zeitslot, istTeuerterTag)
 }
 
 // Nur echte https-Links durchlassen (zusätzlich zum CHECK-Constraint in der DB)
