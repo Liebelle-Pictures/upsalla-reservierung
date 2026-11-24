@@ -6,7 +6,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin'
 import { sendeSMS } from '@/lib/twilio/client'
 import { berechneGesamtbetrag, berechneAnzahlung, berechneGruppenBetrag, gruppenPreisProKind } from '@/lib/utils/preise'
 import { istPreisteuerterTag } from '@/lib/utils/feiertage'
-import { logeIstVerfuegbarFuerSlot, zeitslotZeitraum, istGeschlossen, istWochenende, GRUPPEN_ZEIT_ANZEIGE } from '@/lib/utils/zeitslots'
+import { logeIstVerfuegbarFuerSlot, zeitslotZeitraum, istGeschlossen, istWochenende, GRUPPEN_ZEIT_ANZEIGE, slotExistiertAmTag, hinweisSlotGibtEsNicht } from '@/lib/utils/zeitslots'
 import { istGueltigeTelefonnummer } from '@/lib/utils/telefon'
 import { extrahiereAnruferNummer, zuLokalesFormat } from '@/lib/lena/callerPhone'
 import { WUPPERTAL_STANDORT_ID } from '@/lib/config'
@@ -96,6 +96,16 @@ export async function POST(request: NextRequest) {
   }
   if (typ === 'GRUPPE' && istWochenende(new Date(datumKorrigiert + 'T00:00:00'))) {
     return NextResponse.json({ hinweis: 'Gruppenbuchungen sind nur Montag bis Freitag möglich, nicht am Wochenende. Bitte ein anderes Datum vorschlagen.' })
+  }
+  // Gibt es den Zeitslot an diesem Tag? An Wochentagen nur Slot 1 — ein zeitslot=2 würde im
+  // Kalender nicht angezeigt und an der Belegung von Slot 1 vorbei gebucht (Vorfall 24.11.2026).
+  {
+    const datumObj = new Date(datumKorrigiert + 'T00:00:00')
+    const teuer = await istPreisteuerterTag(datumObj)
+    if (!slotExistiertAmTag(datumObj, Number(zeitslot), teuer)) {
+      console.warn(`[create_reservation] zeitslot=${zeitslot} gibt es am ${datumKorrigiert} nicht — abgelehnt`)
+      return NextResponse.json({ hinweis: hinweisSlotGibtEsNicht(datumObj, teuer) })
+    }
   }
 
   // loge_id aus loge_name auflösen falls nötig

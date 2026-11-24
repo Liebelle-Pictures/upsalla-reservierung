@@ -5,7 +5,7 @@ import { LENA_GRUPPEN_MAX_KINDER_PRO_TAG, gruppenKinderAmTag, gruppenTageslimitU
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { berechneGeburtstagsBetrag, berechneAnzahlung } from '@/lib/utils/preise'
 import { istPreisteuerterTag } from '@/lib/utils/feiertage'
-import { logeIstVerfuegbarFuerSlot, istGeschlossen, istWochenende } from '@/lib/utils/zeitslots'
+import { logeIstVerfuegbarFuerSlot, istGeschlossen, istWochenende, slotExistiertAmTag, hinweisSlotGibtEsNicht } from '@/lib/utils/zeitslots'
 import { WUPPERTAL_STANDORT_ID } from '@/lib/config'
 
 export const dynamic = 'force-dynamic'
@@ -47,6 +47,16 @@ export async function POST(request: NextRequest) {
   }
   if (reservierung.typ === 'GRUPPE' && istWochenende(new Date(neuesDatum + 'T00:00:00'))) {
     return NextResponse.json({ hinweis: 'Gruppenbuchungen sind nur Montag bis Freitag möglich, nicht am Wochenende. Bitte ein anderes Datum vorschlagen.' })
+  }
+  // Zeitslot am (neuen) Tag prüfen, wenn sich Datum oder Slot ändern — sonst bliebe z.B. ein
+  // Samstag-Slot 2 beim Verschieben auf einen Wochentag stehen (dort gibt es nur Slot 1)
+  if (neuesDatum !== reservierung.datum || neuerZeitslot !== reservierung.zeitslot) {
+    const datumObj = new Date(neuesDatum + 'T00:00:00')
+    const teuer = await istPreisteuerterTag(datumObj)
+    if (!slotExistiertAmTag(datumObj, Number(neuerZeitslot), teuer)) {
+      console.warn(`[change_reservation] zeitslot=${neuerZeitslot} gibt es am ${neuesDatum} nicht — abgelehnt`)
+      return NextResponse.json({ hinweis: hinweisSlotGibtEsNicht(datumObj, teuer) })
+    }
   }
 
   // loge_id aus loge_name auflösen falls nötig

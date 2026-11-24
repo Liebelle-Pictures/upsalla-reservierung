@@ -79,3 +79,19 @@ export function logeIstVerfuegbarFuerSlot(
   }
   return true
 }
+
+// Gibt es diesen Zeitslot an diesem Tag? An normalen Wochentagen nur Slot 1 (15:00–19:00), an
+// teuren Tagen (Wochenende/Feiertag/Ferien) Slot 1 + 2, an Schließtagen keinen.
+// istTeuerterTag aus istPreisteuerterTag (inkl. Feiertage/Ferien). Reine Funktion.
+export function slotExistiertAmTag(datum: Date, zeitslot: number, istTeuerterTag: boolean): boolean {
+  return getVerfuegbareSlots(datum, istTeuerterTag).some(s => s.nummer === zeitslot)
+}
+
+// Hinweis für Lena, wenn sie einen Slot schickt, den es an dem Tag nicht gibt
+export function hinweisSlotGibtEsNicht(datum: Date, istTeuerterTag: boolean): string {
+  const slots = getVerfuegbareSlots(datum, istTeuerterTag)
+  if (slots.length === 1) {
+    return `An diesem Tag gibt es nur einen Termin: ${slots[0].start}–${slots[0].ende} Uhr (zeitslot=${slots[0].nummer}). Bitte die Uhrzeit mit dem Kunden bestätigen und mit zeitslot=${slots[0].nummer} erneut aufrufen.`
+  }
+  return `Diesen Zeitslot gibt es an diesem Tag nicht. Möglich: ${slots.map(s => `zeitslot=${s.nummer} (${s.start}–${s.ende} Uhr)`).join(' oder ')}. Bitte mit dem Kunden klären und erneut aufrufen.`
+}
