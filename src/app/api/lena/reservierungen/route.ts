@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { pruefeLenaAuth } from '@/lib/lena/auth'
-import { istExklusiveBelegung, flexibleLogeHatPlatz, maxGruppenDerLoge } from '@/lib/utils/belegung'
+import { istExklusiveBelegung, flexibleLogeHatPlatz, maxGruppenDerLoge, logeIstTeilbar } from '@/lib/utils/belegung'
 import { LENA_GRUPPEN_MAX_KINDER_PRO_TAG, gruppenKinderAmTag, gruppenTageslimitUeberschritten, hinweisTageslimit } from '@/lib/lena/gruppen'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { sendeSMS } from '@/lib/twilio/client'
@@ -163,7 +163,7 @@ export async function POST(request: NextRequest) {
   // Loge-Info laden: Verfügbarkeitsregel + reale Kapazität
   const { data: logeInfo } = await supabaseAdmin
     .from('logen')
-    .select('verfuegbarkeit_regel, max_kinder, kapazitaet_flexibel, max_gruppen')
+    .select('verfuegbarkeit_regel, max_kinder, kapazitaet_flexibel, max_gruppen, teilbar')
     .eq('id', loge_id)
     .single()
 
@@ -205,6 +205,14 @@ export async function POST(request: NextRequest) {
       // z.B. BBQ Zelt: keine feste Kinder-Obergrenze, Gruppen pro Slot nach logen.max_gruppen
       if (!flexibleLogeHatPlatz(belegungen, maxGruppenDerLoge(logeInfo))) {
         return NextResponse.json({ hinweis: 'Dieser Slot ist bereits belegt. Bitte einen anderen Termin oder eine andere Loge wählen.' })
+      }
+    } else if (logeInfo && !logeIstTeilbar(logeInfo)) {
+      // Nicht teilbare Loge (Babywelt, Migration 017): nur eine Gruppe pro Slot
+      if (belegungen.length >= 1) {
+        return NextResponse.json({ hinweis: 'Diese Loge ist für diesen Slot bereits belegt (Babywelt-Logen werden nicht geteilt). Bitte einen anderen Termin oder eine andere Loge wählen.' })
+      }
+      if (kinder_anzahl > (logeInfo.max_kinder ?? 16)) {
+        return NextResponse.json({ hinweis: `Diese Loge fasst maximal ${logeInfo.max_kinder ?? 16} Kinder. Bitte eine andere Loge vorschlagen oder die Gruppe aufteilen.` })
       }
     } else {
       const maxKinder = logeInfo?.max_kinder ?? 16

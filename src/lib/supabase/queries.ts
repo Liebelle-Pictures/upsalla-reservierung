@@ -144,7 +144,7 @@ export async function getAlleReservierungen(standortId: string, status?: string)
 export async function getReservierung(id: string) {
   const { data } = await supabaseAdmin
     .from('reservierungen')
-    .select('*, kunden(*), logen(name, ist_babywelt, kapazitaet_flexibel), standorte(name)')
+    .select('*, kunden(*), logen(name, ist_babywelt, kapazitaet_flexibel, teilbar), standorte(name)')
     .eq('id', id)
     .single()
   return data

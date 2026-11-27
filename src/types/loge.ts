@@ -10,6 +10,8 @@ export interface Loge {
   verfuegbarkeit_regel: string | null   // z.B. 'KEIN_WE_NACHMITTAG' — null = normale Verfügbarkeit
   // Nur flexible Logen (Migration 016): 1 = eine Gruppe pro Slot, null = beliebig viele
   max_gruppen?: number | null
+  // Migration 017: false = nur eine Gruppe pro Slot (Babywelt); fehlt → teilbar
+  teilbar?: boolean | null
   // Hinweis der Loge (Migration 015), z.B. BBQ Zelt draußen
   hinweis?: string | null
   hinweis_kurz?: string | null

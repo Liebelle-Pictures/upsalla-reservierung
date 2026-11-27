@@ -6,7 +6,7 @@ import type { Loge } from '@/types/loge'
 import type { ZeitslotInfo } from '@/lib/utils/zeitslots'
 import type { Reservierung } from '@/types/reservierung'
 import { logeIstVerfuegbarFuerSlot } from '@/lib/utils/zeitslots'
-import { istExklusiveBelegung, maxGruppenDerLoge } from '@/lib/utils/belegung'
+import { istExklusiveBelegung, maxGruppenDerLoge, logeIstTeilbar } from '@/lib/utils/belegung'
 import { GruppenListe } from './GruppenListe'
 import { ReservierungKarte } from './ReservierungKarte'
 import { FreierSlot } from './FreierSlot'
@@ -192,11 +192,11 @@ function LogenReihe({ datum, logen, reservierungen, zeitslots }: ReiheProps) {
                   {res.length === 1 && loge.kapazitaet_flexibel && maxGruppenDerLoge(loge) === 1 && (
                     <ReservierungKarte reservierung={res[0]} />
                   )}
-                  {/* Exklusiv (10+ Kinder oder ganze Loge): ganze Karte, keine zweite Gruppe anbieten */}
-                  {res.length === 1 && !loge.kapazitaet_flexibel && istExklusiveBelegung(res[0]) && (
+                  {/* Exklusiv (10+ Kinder, ganze Loge oder nicht teilbare Loge wie Babywelt): ganze Karte, keine zweite Gruppe anbieten */}
+                  {res.length === 1 && !loge.kapazitaet_flexibel && (istExklusiveBelegung(res[0]) || !logeIstTeilbar(loge)) && (
                     <ReservierungKarte reservierung={res[0]} />
                   )}
-                  {res.length === 1 && !loge.kapazitaet_flexibel && !istExklusiveBelegung(res[0]) && (
+                  {res.length === 1 && !loge.kapazitaet_flexibel && !istExklusiveBelegung(res[0]) && logeIstTeilbar(loge) && (
                     <div className="flex flex-col h-full" style={{ gap: '6px', padding: '6px' }}>
                       <div style={{ flex: '1 1 0', minHeight: 0 }}>
                         <ReservierungKarte reservierung={res[0]} kompakt />

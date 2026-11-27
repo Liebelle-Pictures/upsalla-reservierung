@@ -56,7 +56,7 @@ export function ReservierungFormClient({ datum, loge, slot, istTeuerterTag }: Pr
   const istGruppe = typ === 'GRUPPE'
   // „Ganze Loge (exklusiv)“: nur Geburtstage mit 1–9 Kindern in fester Loge (Server prüft erneut)
   const [ganzeLogeGewuenscht, setGanzeLogeGewuenscht] = useState(false)
-  const ganzeLogeMoeglich = (typ === 'GEBURTSTAG' || typ === 'BABYWELT_GEBURTSTAG') && istGanzeLogeWirksam(true, kinderAnzahl, loge.kapazitaet_flexibel)
+  const ganzeLogeMoeglich = (typ === 'GEBURTSTAG' || typ === 'BABYWELT_GEBURTSTAG') && istGanzeLogeWirksam(true, kinderAnzahl, loge.kapazitaet_flexibel || loge.teilbar === false)
   const ganzeLoge = ganzeLogeMoeglich && ganzeLogeGewuenscht
 
   const weekend                  = istTeuerterTag
@@ -157,7 +157,8 @@ export function ReservierungFormClient({ datum, loge, slot, istTeuerterTag }: Pr
         </label>
       )}
 
-      {!istGruppe && !ganzeLoge && kinderAnzahl >= 6 && kinderAnzahl <= 9 && (
+      {/* Nicht teilbare Logen (Babywelt, Migration 017): kein Hinweis auf eine zweite Gruppe */}
+      {!istGruppe && !ganzeLoge && loge.teilbar !== false && kinderAnzahl >= 6 && kinderAnzahl <= 9 && (
         <div style={{ background: '#FEFCE8', border: '1.5px solid #FDE047', borderRadius: '10px', padding: '12px 14px', fontSize: '0.82rem', color: '#A16207' }}>
           <strong>Hinweis:</strong> Bei 6–9 Kindern belegt diese Gruppe nur einen Tisch (halbe Loge). Es kann gleichzeitig eine zweite Geburtstagsfeier in derselben Loge stattfinden. Bitte den Kunden darüber informieren.
         </div>

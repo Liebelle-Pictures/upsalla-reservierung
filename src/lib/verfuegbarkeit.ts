@@ -12,13 +12,15 @@
 //               * flexible Logen (BBQ Zelt): Obergrenze max_kinder statt "kein Deckel"
 //               * halb belegte Loge: zweite Gruppe höchstens 9 Kinder (≥10 lehnt die Funktion ab)
 //             In BEIDEN Modi: eine Reservierung mit ganze_loge belegt die Loge exklusiv (Migration 014).
+//             In BEIDEN Modi: nicht teilbare Logen (teilbar = false, Babywelt) nehmen nur eine Gruppe
+//             pro Slot auf — nie teil_belegt (Migration 017).
 //             Die Online-Variante darf strenger sein als die Funktion (z.B. verfuegbarkeit_regel,
 //             Mindestrest 6), aber nie großzügiger.
 
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { getVerfuegbareSlots, logeIstVerfuegbarFuerSlot, istGeschlossen, type ZeitslotInfo } from '@/lib/utils/zeitslots'
 import { istPreisteuerterTag, getPreisTypLabel, ladePreisteuerteTage } from '@/lib/utils/feiertage'
-import { EXKLUSIV_AB_KINDER, maxGruppenDerLoge } from '@/lib/utils/belegung'
+import { EXKLUSIV_AB_KINDER, maxGruppenDerLoge, logeIstTeilbar } from '@/lib/utils/belegung'
 
 export type VerfuegbarkeitsModus = 'LENA' | 'ONLINE'
 
@@ -35,6 +37,8 @@ export interface LogeZeile {
   hinweis_kurz: string | null
   // Nur flexible Logen (Migration 016): 1 = eine Gruppe pro Slot, null = beliebig viele
   max_gruppen?: number | null
+  // Migration 017: false = nur eine Gruppe pro Slot (Babywelt); fehlt → teilbar
+  teilbar?: boolean | null
 }
 
 export interface BelegungZeile {
@@ -71,7 +75,7 @@ const MINDEST_REST_KINDER = 6
 // Gleicher Fallback wie bisher in der Lena-Route
 const STANDARD_KAPAZITAET = 16
 
-const LOGEN_SPALTEN = 'id, name, ist_babywelt, kapazitaet_flexibel, verfuegbarkeit_regel, max_kinder, online_buchbar, hinweis, hinweis_kurz, max_gruppen'
+const LOGEN_SPALTEN = 'id, name, ist_babywelt, kapazitaet_flexibel, verfuegbarkeit_regel, max_kinder, online_buchbar, hinweis, hinweis_kurz, max_gruppen, teilbar'
 const BELEGUNG_SPALTEN = 'loge_id, zeitslot, kinder_anzahl, status, angenommen_von, online_hold_bis, ganze_loge'
 
 // Wie in reserviere_online: unbezahlter Online-Hold, dessen Frist abgelaufen ist
@@ -139,6 +143,9 @@ export function berechneFreieSlots(
 
     // Vollständig frei
     if (!b) return [{ ...basis, teil_belegt: false, max_kinder: kapazitaet }]
+
+    // Nicht teilbare Loge (Babywelt): jede Gruppe belegt die Loge allein
+    if (!logeIstTeilbar(loge)) return []
 
     // Bereits 2 Gruppen oder exklusive Gruppe (≥10 Kinder oder „ganze Loge“) → voll belegt
     if (b.anzahl >= 2 || b.kinder >= EXKLUSIV_AB_KINDER || b.ganz) return []
