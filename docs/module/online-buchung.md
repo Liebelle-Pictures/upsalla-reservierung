@@ -686,6 +686,15 @@ Romakh 9 + Temel 6). Calendarul le afișează în continuare pe amândouă.
 4. Merge + deploy.
 5. Retell: prompt-ul (REGEL DOPPELBELEGUNG + rândul Babywelt) și baza de cunoștințe → publicare **doar după „publică”**.
 
+**Status 27.11.2026:** migrația 017 rulată, test `--db` verde, snapshot Lena main vs. branch: doar 3 sloturi
+Babywelt Märchen cu o grupă dispar (28.11 s1+s2, 18.12 s1), restul byte-identic. Merge `5931c56`, deploy Ready.
+
+**Retell v70 publicat (27.11.2026):** ciornă din v69 → doar `general_prompt` schimbat (verificat: restul LLM/agent
+identic cu v69) → publicat ca „v70 Babywelt nicht teilbar”. Baza de cunoștințe: sursa nouă
+`kb_source_95c6dd21988cbb2b` („…Wissensdatenbank fuer Lena (2026-11-27).txt”, conținut identic cu fișierul local),
+sursa veche `kb_source_82951a97542a1871` ștearsă. Backup v69 în `retell/backup-2026-11-27/` (ignorat de git, cheie mascată).
+Rollback: `create-agent-version` cu `base_version: 69` + publicare; baza de cunoștințe din fișierul de la `ae86175^`.
+
 ## Incident 24.11.2026: rezervări Lena în `zeitslot = 2` în zile lucrătoare (branch `fix/zeitslot-pruefung`)
 
 **Simptom (Upsalla):** pe 24.11 calendarul arăta 3 rezervări, Tagesübersicht 4. Marvel Spiderman – Oberfeld (Lena, plătit)

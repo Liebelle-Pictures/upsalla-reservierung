@@ -50,3 +50,4 @@ Manuelle_Nacherfassung.csv
 
 # Backup des aktiven Retell-Stands (Prompt/LLM/KB), nur lokal
 retell/backup-2026-11-24/
+retell/backup-*/
