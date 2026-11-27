@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { berechneGeburtstagsBetrag, berechneAnzahlung, berechneGruppenBetrag, gruppenPreisProKind, istGanzeLogeWirksam } from '@/lib/utils/preise'
-import { pruefePersonalBelegung, maxGruppenDerLoge } from '@/lib/utils/belegung'
+import { pruefePersonalBelegung, maxGruppenDerLoge, logeIstTeilbar } from '@/lib/utils/belegung'
 import { istPreisteuerterTag } from '@/lib/utils/feiertage'
 import { logeIstVerfuegbarFuerSlot, zeitslotZeitraum, istGeschlossen, istWochenende, GRUPPEN_ZEIT_ANZEIGE, slotExistiertAmTag } from '@/lib/utils/zeitslots'
 import { istGueltigeTelefonnummer } from '@/lib/utils/telefon'
@@ -77,7 +77,7 @@ export async function reservierungErstellen(
   // Loge-Info laden: Verfügbarkeitsregel + reale Kapazität
   const { data: logeInfo } = await supabaseAdmin
     .from('logen')
-    .select('verfuegbarkeit_regel, max_kinder, kapazitaet_flexibel, max_gruppen')
+    .select('verfuegbarkeit_regel, max_kinder, kapazitaet_flexibel, max_gruppen, teilbar')
     .eq('id', logeId)
     .single()
 
@@ -85,8 +85,9 @@ export async function reservierungErstellen(
     return { fehler: 'Diese Loge ist an diesem Tag/Zeitslot nicht verfügbar.' }
   }
 
-  // „Ganze Loge (exklusiv)“: nur Geburtstage mit 1–9 Kindern in fester Loge, sonst ignoriert
-  const ganzeLoge = istGeburtstagsTyp(typ) && istGanzeLogeWirksam(ganzeLogeGewuenscht, kinderAnzahl, logeInfo?.kapazitaet_flexibel === true)
+  // „Ganze Loge (exklusiv)“: nur Geburtstage mit 1–9 Kindern in fester, teilbarer Loge, sonst ignoriert
+  const teilbar = logeInfo ? logeIstTeilbar(logeInfo) : true
+  const ganzeLoge = istGeburtstagsTyp(typ) && istGanzeLogeWirksam(ganzeLogeGewuenscht, kinderAnzahl, logeInfo?.kapazitaet_flexibel === true || !teilbar)
 
   // Doppelbelegung/Kapazität prüfen — nicht für interne Sperrungen; Gruppen (Kita/Schule) nur in
   // flexiblen Logen (max_gruppen: BBQ Zelt eine Gruppe, Loge Gruppen beliebig viele). Kein Tageslimit.
@@ -103,7 +104,7 @@ export async function reservierungErstellen(
 
     const fehler = pruefePersonalBelegung(aktiveBelegungen ?? [], {
       kinderAnzahl, ganzeLoge, flexibel: logeInfo?.kapazitaet_flexibel === true, maxKinder: logeInfo?.max_kinder ?? 16,
-      maxGruppen: logeInfo ? maxGruppenDerLoge(logeInfo) : 1,
+      maxGruppen: logeInfo ? maxGruppenDerLoge(logeInfo) : 1, teilbar,
     })
     if (fehler) return { fehler }
   }
@@ -375,13 +376,16 @@ export async function reservierungAktualisieren(
   // im Slot darf keine andere Gruppe sein (Loge/Datum/Slot ändert dieses Formular nicht).
   const { data: bisher } = await supabaseAdmin
     .from('reservierungen')
-    .select('loge_id, datum, zeitslot, ganze_loge, logen(kapazitaet_flexibel)')
+    .select('loge_id, datum, zeitslot, ganze_loge, logen(kapazitaet_flexibel, teilbar)')
     .eq('id', id)
     .single()
   if (!bisher) return { fehler: 'Reservierung nicht gefunden.' }
-  const logeRaw = bisher.logen as { kapazitaet_flexibel: boolean } | { kapazitaet_flexibel: boolean }[] | null
-  const flexibel = (Array.isArray(logeRaw) ? logeRaw[0] : logeRaw)?.kapazitaet_flexibel === true
-  const ganzeLoge = istGeburtstagsTyp(typ) && istGanzeLogeWirksam(formData.get('ganze_loge') === 'on', kinderAnzahl, flexibel)
+  type LogeKurz = { kapazitaet_flexibel: boolean; teilbar?: boolean | null }
+  const logeRaw = bisher.logen as LogeKurz | LogeKurz[] | null
+  const logeBisher = Array.isArray(logeRaw) ? logeRaw[0] : logeRaw
+  // BBQ Zelt / Babywelt (nicht teilbar): Loge gehört der Gruppe ohnehin allein → kein „ganze Loge“
+  const ohneTischteilung = logeBisher?.kapazitaet_flexibel === true || (!!logeBisher && !logeIstTeilbar(logeBisher))
+  const ganzeLoge = istGeburtstagsTyp(typ) && istGanzeLogeWirksam(formData.get('ganze_loge') === 'on', kinderAnzahl, ohneTischteilung)
   if (ganzeLoge && !bisher.ganze_loge) {
     const { count } = await supabaseAdmin
       .from('reservierungen')

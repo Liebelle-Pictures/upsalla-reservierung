@@ -8,6 +8,7 @@ import { berechneVerfuegbarkeit } from '@/lib/verfuegbarkeit'
 import { ladeLogenBilder } from '@/lib/online-buchung/logenBilder'
 import { getVerfuegbareSlots, zeitslotZeitraum } from '@/lib/utils/zeitslots'
 import { KIND_PREIS_WOCHENENDE, KIND_PREIS_WOCHENTAG, ERWACHSENE_PREIS_WOCHENENDE, ERWACHSENE_PREIS_WOCHENTAG } from '@/lib/utils/preise'
+import { logeIstTeilbar } from '@/lib/utils/belegung'
 
 export const dynamic = 'force-dynamic'
 
@@ -55,7 +56,8 @@ export async function GET(request: NextRequest, ctx: RouteContext<'/api/buchen/[
     berechneVerfuegbarkeit({ standortId: standort.id, datum, modus: 'ONLINE' }),
     ladeLogenBilder(standort.id),
   ])
-  const flexibel = new Set(ergebnis.logen.filter(l => l.kapazitaet_flexibel).map(l => l.id))
+  // Nur eine Gruppe pro Slot (BBQ Zelt, nicht teilbare Babywelt-Logen) → Etikett „ganz“, keine Option „ganze Loge“
+  const flexibel = new Set(ergebnis.logen.filter(l => l.kapazitaet_flexibel || !logeIstTeilbar(l)).map(l => l.id))
   const logenInfo = new Map(ergebnis.logen.map(l => [l.id, l]))
   if (ergebnis.geschlossen) {
     return NextResponse.json({ datum, buchbar: false, grund: 'geschlossen', slots: [] }, { headers: KEIN_CACHE })

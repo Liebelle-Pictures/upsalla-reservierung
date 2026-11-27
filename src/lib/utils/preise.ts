@@ -23,10 +23,11 @@ export function berechneGesamtbetrag(
 // mindestens für so viele Kinder (zum Preis des Tages). Ab dieser Zahl ist die Loge ohnehin exklusiv.
 export const GANZE_LOGE_MIN_KINDER = 10
 
-// Gilt „ganze Loge“ wirklich? Bei 10+ Kindern oder flexibler Loge (BBQ Zelt) gehört die Loge der
-// Gruppe sowieso allein → ignorieren (gespeichert wird dann false, kein Aufpreis).
-export function istGanzeLogeWirksam(gewuenscht: boolean, kinderAnzahl: number, kapazitaetFlexibel: boolean): boolean {
-  return gewuenscht && !kapazitaetFlexibel && kinderAnzahl < GANZE_LOGE_MIN_KINDER
+// Gilt „ganze Loge“ wirklich? Bei 10+ Kindern, flexibler Loge (BBQ Zelt) oder nicht teilbarer Loge
+// (Babywelt, Migration 017) gehört die Loge der Gruppe sowieso allein → ignorieren (gespeichert wird
+// dann false, kein Aufpreis). ohneTischteilung = kapazitaet_flexibel || !teilbar.
+export function istGanzeLogeWirksam(gewuenscht: boolean, kinderAnzahl: number, ohneTischteilung: boolean): boolean {
+  return gewuenscht && !ohneTischteilung && kinderAnzahl < GANZE_LOGE_MIN_KINDER
 }
 
 // Kinderzahl, mit der berechneGesamtbetrag rechnet (kinder_anzahl bleibt die echte Zahl)

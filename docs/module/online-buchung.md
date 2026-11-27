@@ -656,6 +656,36 @@ cheia API a contului Retell. Cine are acces la env-ul Freizo/Vercel are acces co
 5. Cheia veche e scoasă din `pruefeLenaAuth` și din env-ul Freizo (Vercel + `.env.local`); `LENA_API_KEY` = cheia nouă.
    `RETELL_API_KEY` rămâne doar pentru administrarea Retell (local, nu în Vercel).
 Rollback la orice pas: Freizo acceptă încă ambele chei până la pasul 5.
+## 15. Babywelt nu se mai împarte (o singură grupă pe slot) — branch `feature/babywelt-exklusiv`, 27.11.2026
+
+**Cerința Upsalla:** lojile Babywelt (Junge, Märchen) nu pot fi împărțite între două grupuri. De acum
+primesc **o singură grupă pe slot**, indiferent de numărul de copii (maxim 20).
+**Prețul rămâne pe copil**, fără minim de 10 copii (decizia din 27.11.2026).
+
+**Regula (coloana `logen.teilbar`, migrația 017):**
+- `teilbar = false`: un singur grup pe slot; „Ganze Loge” nu are efect (salvat `false`, fără supliment).
+- `teilbar = true` (default): regula cu mesele, ca până acum (2 mese, exclusiv de la 10 copii).
+- Lipsă / nu e încărcată → teilbar (`logeIstTeilbar`).
+- Se poate aplica oricând și altei loje: `update logen set teilbar = false where name = '…'`, fără deploy.
+
+**Unde se aplică:**
+- `reserviere_online` (migrația 017, aceeași semnătură ca 014);
+- `verfuegbarkeit.ts` (LENA + ONLINE): o lojă care nu e `teilbar` și are deja o grupă nu mai apare, nu există `teil_belegt`;
+- Lena `reservierungen` + `aendern`: refuz cu hinweis („Babywelt-Logen werden nicht geteilt”);
+- staff: `pruefePersonalBelegung(..., { teilbar })`; formularul nu mai afișează căsuța „Ganze Loge” și nici nota „halbe Loge”;
+- widget: API-ul `tag` trimite `flexibel = true` pentru lojile care nu sunt `teilbar` → eticheta „Ganze Loge für euch”, fără opțiunea „ganze Loge”; textul regulii: „ab 10 Kindern und in der Babywelt: die ganze Loge gehört euch”;
+- calendarul: un card întreg, fără „+ Zweite Gruppe”.
+
+**Date existente:** sloturile deja împărțite rămân neatinse (de exemplu 28.11.2026, Babywelt Junge, slotul 1:
+Romakh 9 + Temel 6). Calendarul le afișează în continuare pe amândouă.
+
+**Ordinea de go-live:**
+1. Valeriu rulează **migrația 017** în SQL Editor (înainte de deploy: codul nou citește `teilbar`).
+2. `npx tsx --env-file=.env.local scripts/test-babywelt-exklusiv.ts --db` (curăță singur datele de test).
+3. Lena snapshot main vs. branch (`scripts/lena-snapshot.ts`): diferă doar sloturile Babywelt cu o grupă.
+4. Merge + deploy.
+5. Retell: prompt-ul (REGEL DOPPELBELEGUNG + rândul Babywelt) și baza de cunoștințe → publicare **doar după „publică”**.
+
 ## Incident 24.11.2026: rezervări Lena în `zeitslot = 2` în zile lucrătoare (branch `fix/zeitslot-pruefung`)
 
 **Simptom (Upsalla):** pe 24.11 calendarul arăta 3 rezervări, Tagesübersicht 4. Marvel Spiderman – Oberfeld (Lena, plătit)

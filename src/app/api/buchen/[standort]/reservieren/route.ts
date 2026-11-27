@@ -23,6 +23,7 @@ import { logeIstVerfuegbarFuerSlot, zeitslotZeitraum } from '@/lib/utils/zeitslo
 import { berechneGeburtstagsBetrag, berechneAnzahlung, istGanzeLogeWirksam, KIND_PREIS_WOCHENENDE, KIND_PREIS_WOCHENTAG } from '@/lib/utils/preise'
 import { stripe, erstelleAnzahlungsSession } from '@/lib/stripe/client'
 import { ermittleSofortZahlarten } from '@/lib/stripe/zahlungsarten'
+import { logeIstTeilbar } from '@/lib/utils/belegung'
 
 export const dynamic = 'force-dynamic'
 
@@ -147,7 +148,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<'/api/buchen/
     // 2. Loge + Slot-Regeln (verfuegbarkeit_regel prüft reserviere_online NICHT, daher hier)
     const { data: loge } = await supabaseAdmin
       .from('logen')
-      .select('id, name, standort_id, aktiv, online_buchbar, verfuegbarkeit_regel, kapazitaet_flexibel')
+      .select('id, name, standort_id, aktiv, online_buchbar, verfuegbarkeit_regel, kapazitaet_flexibel, teilbar')
       .eq('id', a.loge_id)
       .maybeSingle()
     if (!loge || !loge.aktiv || !loge.online_buchbar || loge.standort_id !== standort.id) {
@@ -167,8 +168,8 @@ export async function POST(request: NextRequest, ctx: RouteContext<'/api/buchen/
     if (a.kinder_anzahl > frei.max_kinder) {
       return konflikt('KAPAZITAET', `In dieser Loge sind zu dieser Zeit höchstens ${frei.max_kinder} Kinder möglich.`)
     }
-    // „Ganze Loge“: bei 10+ Kindern / BBQ Zelt ignoriert, sonst nur auf komplett leerer Loge
-    const ganzeLoge = istGanzeLogeWirksam(a.ganze_loge, a.kinder_anzahl, loge.kapazitaet_flexibel === true)
+    // „Ganze Loge“: bei 10+ Kindern / BBQ Zelt / Babywelt (nicht teilbar) ignoriert, sonst nur auf komplett leerer Loge
+    const ganzeLoge = istGanzeLogeWirksam(a.ganze_loge, a.kinder_anzahl, loge.kapazitaet_flexibel === true || !logeIstTeilbar(loge))
     if (ganzeLoge && frei.teil_belegt) return konflikt('SLOT_BELEGT', HINWEIS_GANZE_LOGE_BELEGT)
 
     // 4. Preise ausschließlich serverseitig (ganze Loge: mindestens 10 Kinder zum Preis des Tages)

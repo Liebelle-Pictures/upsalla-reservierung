@@ -32,7 +32,8 @@ export interface LogeOption {
   max_kinder: number
   // Am zweiten Tisch feiert schon eine andere Gruppe
   geteilt: boolean
-  // BBQ Zelt o.ä.: immer nur eine Gruppe → gehört euch ganz, keine Option „ganze Loge“
+  // BBQ Zelt oder nicht teilbare Loge (Babywelt, Migration 017): immer nur eine Gruppe → gehört
+  // euch ganz, keine Option „ganze Loge“
   flexibel: boolean
   // Foto der Loge (Migration 012) oder null → Symbol
   bild_url: string | null
@@ -43,10 +44,10 @@ export interface LogeOption {
 
 // ─── Logen-Regel und Etiketten (Modul „Ganze Loge“, docs/module/online-buchung.md, 10) ─────
 // 1–9 Kinder: eigener Tisch, der zweite Tisch kann von einer anderen Gruppe gebucht werden.
-// Ab 10 Kindern (und im BBQ Zelt): die ganze Loge. Kleine Gruppen können sie dazubuchen.
+// Ab 10 Kindern (und im BBQ Zelt / in der Babywelt): die ganze Loge. Kleine Gruppen können sie dazubuchen.
 
 export const TEXT_REGEL_TISCH = '1–9 Kinder: euer eigener Tisch – die Loge kann mit einer anderen Gruppe geteilt werden'
-export const TEXT_REGEL_GANZ = 'ab 10 Kindern: die ganze Loge gehört euch'
+export const TEXT_REGEL_GANZ = 'ab 10 Kindern und in der Babywelt: die ganze Loge gehört euch'
 export const TEXT_GANZ = 'Ganze Loge für euch'
 export const TEXT_TISCH_FREI = 'Eigener Tisch · zweiter Tisch kann noch gebucht werden'
 export const TEXT_TISCH_BELEGT = 'Eigener Tisch · am Nachbartisch feiert schon eine Gruppe'

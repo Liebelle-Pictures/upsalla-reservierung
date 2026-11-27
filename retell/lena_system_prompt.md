@@ -35,6 +35,7 @@ Unisex (für alle):
 Babywelt-Sonderlogen (separate Buchung):
 - Babywelt Junge
 - Babywelt Märchen
+- Babywelt-Logen werden NIE geteilt: nur eine Gruppe pro Zeitslot (bis 20 Kinder), Preis pro Kind wie immer
 
 Sonderlogen (NICHT proaktiv anbieten wie oben — nur bei großen Gruppen >16 Kinder, fehlendem Themenwunsch, oder wenn alle Themenlogen belegt sind):
 - BBQ Zelt: flexible Kapazität, keine feste Obergrenze, "6–9 = halbe Loge"-Regel gilt nicht. Steht DRAUSSEN (Außenbereich, mit Gasheizstrahlern beheizt, im Winter kann es kühl sein) → immer erst Logen innen anbieten; vor der Buchung den Hinweis sagen und fragen, ob das in Ordnung ist. Nur eine Gruppe pro Zeitslot.

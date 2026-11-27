@@ -35,7 +35,7 @@ interface Props {
     notizen: string | null
     angenommen_von: string
     ganze_loge?: boolean
-    logen: { name: string; kapazitaet_flexibel?: boolean } | null
+    logen: { name: string; kapazitaet_flexibel?: boolean; teilbar?: boolean | null } | null
     kunden: { id: string; vorname: string; nachname: string; telefon: string; email: string | null } | null
   }
   istTeuerterTag: boolean
@@ -58,7 +58,7 @@ export function ReservierungBearbeitenForm({ reservierung: r, istTeuerterTag }: 
   // „Ganze Loge (exklusiv)“: nur Geburtstage mit 1–9 Kindern in fester Loge (Server prüft erneut,
   // u.a. ob im Slot schon eine andere Gruppe ist)
   const [ganzeLogeGewuenscht, setGanzeLogeGewuenscht] = useState(r.ganze_loge === true)
-  const ganzeLogeMoeglich = (typ === 'GEBURTSTAG' || typ === 'BABYWELT_GEBURTSTAG') && istGanzeLogeWirksam(true, kinderAnzahl, r.logen?.kapazitaet_flexibel === true)
+  const ganzeLogeMoeglich = (typ === 'GEBURTSTAG' || typ === 'BABYWELT_GEBURTSTAG') && istGanzeLogeWirksam(true, kinderAnzahl, r.logen?.kapazitaet_flexibel === true || r.logen?.teilbar === false)
   const ganzeLoge = ganzeLogeMoeglich && ganzeLogeGewuenscht
 
   const weekend                  = istTeuerterTag
