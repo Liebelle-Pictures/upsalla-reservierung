@@ -27,6 +27,9 @@ export interface KundenAnfrage {
   status: 'OFFEN' | 'ERLEDIGT'
   erstellt_am: string
   erledigt_am: string | null
+  // Migration 018 — fehlt vor der Migration (undefined)
+  notiz?: string | null
+  notiz_am?: string | null
 }
 
 export interface KundenAnfragenGruppen {
