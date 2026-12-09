@@ -369,15 +369,11 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // SMS mit Zahlungslink senden — als Kurzlink, spart SMS-Segmente/Kosten
+  // SMS mit Zahlungslink senden — Kurzlink oder direkter Stripe-Link (siehe kurzlink.ts)
   let smsLink: string | null = zahlungsLink
   if (zahlungsLink) {
-    try {
-      const { erstelleKurzlink } = await import('@/lib/utils/kurzlink')
-      smsLink = await erstelleKurzlink(zahlungsLink, reservierungId)
-    } catch (e) {
-      console.error('[Kurzlink] Fehler beim Erstellen, verwende langen Link:', e)
-    }
+    const { linkFuerSms } = await import('@/lib/utils/kurzlink')
+    smsLink = await linkFuerSms(zahlungsLink, reservierungId)
   }
 
   const smsText = typ === 'GRUPPE'

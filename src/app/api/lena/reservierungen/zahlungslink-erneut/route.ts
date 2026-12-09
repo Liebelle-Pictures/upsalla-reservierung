@@ -3,7 +3,7 @@ import { pruefeLenaAuth } from '@/lib/lena/auth'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { sendeSMS } from '@/lib/twilio/client'
 import { erstelleAnzahlungsSession } from '@/lib/stripe/client'
-import { erstelleKurzlink } from '@/lib/utils/kurzlink'
+import { linkFuerSms } from '@/lib/utils/kurzlink'
 
 export const dynamic = 'force-dynamic'
 
@@ -86,12 +86,7 @@ export async function POST(request: NextRequest) {
     })
     .eq('id', reservierung.id)
 
-  let smsLink = zahlungsLink
-  try {
-    smsLink = await erstelleKurzlink(zahlungsLink, reservierung.id)
-  } catch (e) {
-    console.error('[Kurzlink] Fehler beim Erstellen, verwende langen Link:', e)
-  }
+  const smsLink = await linkFuerSms(zahlungsLink, reservierung.id)
 
   await sendeSMS(
     kunde.telefon,
