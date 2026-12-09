@@ -270,18 +270,15 @@ export async function reservierungErstellen(
   const zeitAnzeige = `${slotStart}-${slotEnde}`
   const zeitslotText = `Slot ${zeitslot} — ${slotStart}–${slotEnde} Uhr`
 
-  // Bestätigungs-SMS an Kunde senden — mit Zahlungslink (als Kurzlink, spart SMS-Segmente),
+  // Bestätigungs-SMS an Kunde senden — mit Zahlungslink (Kurzlink oder direkt, siehe kurzlink.ts),
   // falls einer generiert wurde
   try {
     const { sendeSMS } = await import('@/lib/twilio/client')
     let smsLink: string | null = stripeUrl
     if (stripeUrl) {
-      try {
-        const { erstelleKurzlink } = await import('@/lib/utils/kurzlink')
-        smsLink = await erstelleKurzlink(stripeUrl, reservierung.id)
-      } catch (e) {
-        console.error('[Kurzlink] Fehler beim Erstellen, verwende langen Link:', e)
-      }
+      // Direkter Stripe-Link statt Kurzlink, solange freizo.app in SMS gefiltert wird (siehe kurzlink.ts)
+      const { linkFuerSms } = await import('@/lib/utils/kurzlink')
+      smsLink = await linkFuerSms(stripeUrl, reservierung.id)
     }
     const smsText = typ === 'GRUPPE'
       ? `Hallo ${vorname}, Ihre Gruppenbuchung bei Upsalla Kinderpark Wuppertal am ${datumAnzeige} (${GRUPPEN_ZEIT_ANZEIGE}) für ${kinderAnzahl} Kinder ist vorgemerkt. Bei Fragen: 0202 2623339`

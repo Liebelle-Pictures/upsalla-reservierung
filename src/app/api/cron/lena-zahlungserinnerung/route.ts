@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { sendeSMS } from '@/lib/twilio/client'
 import { erstelleAnzahlungsSession, verfalleSession } from '@/lib/stripe/client'
-import { erstelleKurzlink } from '@/lib/utils/kurzlink'
+import { linkFuerSms } from '@/lib/utils/kurzlink'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,6 +26,11 @@ export const dynamic = 'force-dynamic'
 // nie aber verfrühen. Für exakte Stundenpräzision wäre ein Vercel-Pro-Upgrade nötig.
 const ERINNERUNG_NACH_STUNDEN = 24
 const STORNO_NACH_STUNDEN = 24 // ... weitere 24h NACH der Erinnerung
+
+// PAUSIERT (09.12.2026): Seit 01.12.2026 kamen Zahlungslink-SMS nicht an (freizo.app gefiltert,
+// siehe kurzlink.ts) — Kunden ohne Link sollen nicht automatisch storniert werden. Erinnerung mit
+// frischem Link läuft weiter, nur ohne Storno-Androhung. Wieder auf false, wenn Upsalla es freigibt.
+const AUTO_STORNO_PAUSIERT = true
 
 function vorStunden(stunden: number): string {
   return new Date(Date.now() - stunden * 60 * 60 * 1000).toISOString()
@@ -67,7 +72,7 @@ export async function GET(request: NextRequest) {
         beschreibung: `Anzahlung Geburtstag Upsalla – ${datumAnzeige}`,
         kundenEmail: kunde.email ?? undefined,
       })
-      const smsLink = await erstelleKurzlink(session.url, r.id).catch(() => session.url)
+      const smsLink = await linkFuerSms(session.url, r.id)
 
       await supabaseAdmin
         .from('reservierungen')
@@ -81,7 +86,9 @@ export async function GET(request: NextRequest) {
 
       await sendeSMS(
         kunde.telefon,
-        `Hallo ${kunde.vorname}! Erinnerung: Anzahlung von ${Number(r.anzahlung_betrag).toFixed(2)} Euro für euren Termin am ${datumAnzeige} steht noch aus. Ohne Zahlung binnen 24 Std. wird die Reservierung storniert: ${smsLink}`,
+        AUTO_STORNO_PAUSIERT
+          ? `Hallo ${kunde.vorname}! Erinnerung: Anzahlung von ${Number(r.anzahlung_betrag).toFixed(2)} Euro für euren Termin am ${datumAnzeige} steht noch aus. Bitte hier zahlen, um den Termin zu sichern: ${smsLink}`
+          : `Hallo ${kunde.vorname}! Erinnerung: Anzahlung von ${Number(r.anzahlung_betrag).toFixed(2)} Euro für euren Termin am ${datumAnzeige} steht noch aus. Ohne Zahlung binnen 24 Std. wird die Reservierung storniert: ${smsLink}`,
       )
       erinnert++
     } catch (e) {
@@ -100,7 +107,11 @@ export async function GET(request: NextRequest) {
     .not('zahlungserinnerung_gesendet_am', 'is', null)
     .lte('zahlungserinnerung_gesendet_am', vorStunden(STORNO_NACH_STUNDEN))
 
-  for (const r of faelligStorno ?? []) {
+  // Pausiert: keine automatische Stornierung (siehe AUTO_STORNO_PAUSIERT)
+  if (AUTO_STORNO_PAUSIERT && faelligStorno?.length) {
+    console.log(`[Zahlungserinnerung] Auto-Storno pausiert — ${faelligStorno.length} Reservierung(en) NICHT storniert`)
+  }
+  for (const r of AUTO_STORNO_PAUSIERT ? [] : faelligStorno ?? []) {
     const kundeRaw = r.kunden
     const kunde = (Array.isArray(kundeRaw) ? kundeRaw[0] : kundeRaw) as { vorname: string; telefon: string } | null
 
