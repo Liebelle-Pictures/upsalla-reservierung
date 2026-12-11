@@ -12,11 +12,10 @@ function zufallsCode(): string {
   return code
 }
 
-// SMS-Kurzlinks AUS (09.12.2026): Seit 01.12.2026 filtern die deutschen Netze (Telekom, Vodafone, o2)
-// jede SMS, die die Domain freizo.app enthält (Twilio-Fehler 30007 „Carrier violation“) — auch
-// www.freizo.app ohne /p/ und auch vom Nummern-Absender. Der direkte Stripe-Checkout-Link kommt an
-// (getestet 09.12.2026), kostet aber ~4 statt 2 Segmente. Wieder auf true, sobald freizo.app frei ist.
-export const KURZLINKS_IN_SMS = false
+// SMS-Kurzlinks: 01.–11.12.2026 filterten die deutschen Netze jede SMS mit der Domain freizo.app
+// (Twilio-Fehler 30007, Ticket #30654055). Seit 11.12.2026 wieder freigegeben (getestet: zugestellt).
+// Falls 30007 bei Link-SMS erneut auftritt: auf false → direkter Stripe-Link (~4 statt 2 Segmente).
+export const KURZLINKS_IN_SMS = true
 
 // Link für eine SMS: direkter Stripe-Link, solange KURZLINKS_IN_SMS = false; sonst Kurzlink
 // (bei Fehler ebenfalls der direkte Link).
