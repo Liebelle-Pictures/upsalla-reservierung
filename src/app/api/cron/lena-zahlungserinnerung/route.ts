@@ -27,10 +27,13 @@ export const dynamic = 'force-dynamic'
 const ERINNERUNG_NACH_STUNDEN = 24
 const STORNO_NACH_STUNDEN = 24 // ... weitere 24h NACH der Erinnerung
 
-// PAUSIERT (09.12.2026): Seit 01.12.2026 kamen Zahlungslink-SMS nicht an (freizo.app gefiltert,
-// siehe kurzlink.ts) — Kunden ohne Link sollen nicht automatisch storniert werden. Erinnerung mit
-// frischem Link läuft weiter, nur ohne Storno-Androhung. Wieder auf false, wenn Upsalla es freigibt.
-const AUTO_STORNO_PAUSIERT = true
+// Auto-Storno war 09.–11.12.2026 pausiert (Zahlungslink-SMS kamen nicht an, siehe kurzlink.ts).
+// true = keine automatische Stornierung, Erinnerung ohne Storno-Androhung.
+const AUTO_STORNO_PAUSIERT = false
+
+// Nur Erinnerungen MIT Storno-Androhung führen zur Stornierung: während der Pause verschickte
+// Erinnerungen (ohne Androhung) zählen nicht — diese Kunden werden nicht automatisch storniert.
+const STORNO_NUR_FUER_ERINNERUNGEN_AB = '2026-12-11T18:00:00Z'
 
 function vorStunden(stunden: number): string {
   return new Date(Date.now() - stunden * 60 * 60 * 1000).toISOString()
@@ -105,6 +108,7 @@ export async function GET(request: NextRequest) {
     .eq('angenommen_von', 'KI LENA')
     .in('typ', ['GEBURTSTAG', 'BABYWELT_GEBURTSTAG'])
     .not('zahlungserinnerung_gesendet_am', 'is', null)
+    .gte('zahlungserinnerung_gesendet_am', STORNO_NUR_FUER_ERINNERUNGEN_AB)
     .lte('zahlungserinnerung_gesendet_am', vorStunden(STORNO_NACH_STUNDEN))
 
   // Pausiert: keine automatische Stornierung (siehe AUTO_STORNO_PAUSIERT)
